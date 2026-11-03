@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<title>Skrinja – predstavitev</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  @page { size: 1920px 1080px; margin: 0; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #050309; }
+  body { font-family: "Geist", system-ui, sans-serif; color: #f1edff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide {
+    width: 1920px; height: 1080px; position: relative; overflow: hidden;
+    padding: 110px 130px;
+    background:
+      radial-gradient(1100px 600px at 92% -8%, rgba(124,58,237,.33), transparent 60%),
+      radial-gradient(900px 600px at -8% 108%, rgba(192,38,211,.18), transparent 60%),
+      #08060e;
+    page-break-after: always; break-after: page;
+    display: flex; flex-direction: column;
+  }
+  .slide:last-child { page-break-after: auto; }
+  .kicker { font-size: 26px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #c4b5fd; margin-bottom: 26px; }
+  h1 { font-size: 132px; line-height: 1; letter-spacing: -.045em; font-weight: 800; }
+  h2 { font-size: 76px; line-height: 1.05; letter-spacing: -.035em; font-weight: 800; max-width: 1500px; }
+  .lead { font-size: 38px; line-height: 1.4; color: #bdb4d6; max-width: 1300px; margin-top: 30px; }
+  .grad { color: #d8b4fe; }
+  .foot { position: absolute; left: 130px; right: 130px; bottom: 54px; display: flex; justify-content: space-between; font-size: 22px; color: #6e6588; }
+  .logo { width: 96px; height: 96px; border-radius: 28px; background: linear-gradient(135deg,#7c3aed,#a21caf); display: grid; place-items: center; box-shadow: 0 30px 80px -20px rgba(124,58,237,.8); }
+  .row { display: flex; gap: 40px; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 70px; }
+  .card { background: rgba(255,255,255,.04); border: 1px solid rgba(167,139,250,.22); border-radius: 32px; padding: 44px; }
+  .card .ico { width: 72px; height: 72px; border-radius: 20px; background: rgba(139,92,246,.2); display: grid; place-items: center; font-size: 38px; margin-bottom: 28px; }
+  .card h3 { font-size: 38px; letter-spacing: -.02em; margin-bottom: 14px; }
+  .card p { font-size: 28px; line-height: 1.45; color: #bdb4d6; }
+  .shot { border-radius: 26px; border: 1px solid rgba(167,139,250,.3); box-shadow: 0 50px 120px -30px rgba(0,0,0,.9), 0 0 0 1px rgba(255,255,255,.03); display: block; }
+  .steps { list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 26px; margin-top: 50px; }
+  .steps li { counter-increment: s; display: flex; gap: 26px; align-items: flex-start; font-size: 32px; line-height: 1.35; color: #ddd6fe; }
+  .steps li::before { content: counter(s); flex: 0 0 58px; height: 58px; border-radius: 18px; background: linear-gradient(135deg,#7c3aed,#a21caf); display: grid; place-items: center; font-weight: 800; font-size: 28px; color: #fff; }
+  .steps b { color: #fff; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; margin-top: 60px; font-size: 32px; }
+  th, td { padding: 24px 30px; text-align: left; border-bottom: 1px solid rgba(167,139,250,.16); }
+  th { font-size: 24px; text-transform: uppercase; letter-spacing: .1em; color: #8d84aa; font-weight: 700; }
+  td:first-child { color: #ddd6fe; }
+  .us { background: rgba(139,92,246,.16); color: #fff; font-weight: 700; }
+  th.us { color: #e9d5ff; border-radius: 20px 20px 0 0; }
+  tr:last-child td.us { border-radius: 0 0 20px 20px; }
+  .yes { color: #34d399; } .no { color: #fb7185; } .mid { color: #fbbf24; }
+  .todo { background: #fde047; color: #1a1206; padding: 2px 12px; border-radius: 8px; font-weight: 700; }
+  .stat { font-size: 104px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+  .stat-l { font-size: 28px; color: #bdb4d6; margin-top: 12px; }
+  .persona { display: grid; grid-template-columns: 420px 1fr; gap: 80px; align-items: center; margin-top: 60px; }
+  .avatar { width: 420px; height: 420px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, #a78bfa, #6d28d9 60%, #4c1d95); display: grid; place-items: center; font-size: 170px; font-weight: 800; color: #fff; box-shadow: 0 40px 100px -30px rgba(124,58,237,.8); }
+  .quote { font-size: 54px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; }
+  .tags { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 40px; }
+  .tag { font-size: 26px; padding: 12px 24px; border-radius: 99px; background: rgba(255,255,255,.06); border: 1px solid rgba(167,139,250,.25); color: #ddd6fe; }
+  .tl { display: grid; grid-template-columns: repeat(5, 1fr); gap: 24px; margin-top: 90px; position: relative; }
+  .tl::before { content: ""; position: absolute; left: 0; right: 0; top: 30px; height: 4px; background: linear-gradient(90deg,#7c3aed,#e879f9); border-radius: 4px; }
+  .tl .m { position: relative; padding-top: 80px; }
+  .tl .m::before { content: ""; position: absolute; top: 14px; left: 0; width: 36px; height: 36px; border-radius: 50%; background: #08060e; border: 6px solid #a78bfa; }
+  .tl .m b { display: block; font-size: 30px; color: #c4b5fd; }
+  .tl .m span { display: block; font-size: 22px; color: #8d84aa; margin: 6px 0 14px; }
+  .tl .m p { font-size: 26px; line-height: 1.4; color: #ddd6fe; }
+</style>
+</head>
+<body>
+
+<!-- 1. Naslov -->
+<section class="slide" style="justify-content:center">
+  <div class="logo">
+    <svg width="54" height="54" viewBox="0 0 64 64"><g fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="M10 27c0-8 5-13 22-13s22 5 22 13"/><rect x="10" y="27" width="44" height="25" rx="5"/><path d="M10 36h44"/><rect x="27" y="31" width="10" height="10" rx="2.5" fill="#fff"/></g></svg>
+  </div>
+  <h1 style="margin-top:60px">Skrinja</h1>
+  <p class="lead" style="font-size:52px;color:#e9e3ff;margin-top:24px">Vsak evro dobi svojo <span class="grad" style="font-weight:800">nalogo</span>.</p>
+  <p class="lead">Osebni proračun s samodejnim uvozom transakcij iz slovenskih bank – podatki ostanejo na tvojem strežniku.</p>
+  <div class="foot"><span>Timotej Somer · SK2</span><span>Mentorica: dr. Jana Herzog · 2026</span></div>
+</section>
+
+<!-- 2. Problem -->
+<section class="slide">
+  <div class="kicker">Problem</div>
+  <h2>Denar je porabljen, še preden veš, <span class="grad">kam je šel.</span></h2>
+  <div class="cards">
+    <div class="card"><div class="ico">✍️</div><h3>Ročno prepisovanje</h3><p>V Excelu je treba vsako transakcijo prepisati iz spletne banke. Večina po nekaj tednih odneha.</p></div>
+    <div class="card"><div class="ico">🏦</div><h3>Brez slovenskih bank</h3><p>Tuje aplikacije (npr. YNAB) ne podpirajo OTP banke in NLB ali povezava ni zanesljiva.</p></div>
+    <div class="card"><div class="ico">☁️</div><h3>Oblak in naročnina</h3><p>Finančni podatki so pri tujem ponudniku, za uporabo pa plačuješ vsak mesec.</p></div>
+  </div>
+  <div class="foot"><span>Skrinja</span><span>2</span></div>
+</section>
+
+<!-- 3. Persona -->
+<section class="slide">
+  <div class="kicker">Ciljni uporabnik</div>
+  <div class="persona">
+    <div class="avatar">L</div>
+    <div>
+      <div style="font-size:30px;color:#c4b5fd;font-weight:700;margin-bottom:20px">Luka, 20 let · študent</div>
+      <p class="quote">»Rad bi videl, kam gre moj denar, in privarčeval za potovanje – a ne želim vsake transakcije prepisovati ročno.«</p>
+      <div class="tags">
+        <span class="tag">Nereden dohodek (študentski servis)</span>
+        <span class="tag">Račun pri OTP banki</span>
+        <span class="tag">Ima domači strežnik</span>
+        <span class="tag">Ne želi naročnine</span>
+      </div>
+      <p class="lead" style="font-size:28px;margin-top:36px">Tudi: Nina (34), ki ima račune pri dveh bankah, in Andrej (41), ki vse storitve gosti doma.</p>
+    </div>
+  </div>
+  <div class="foot"><span>Skrinja</span><span>3</span></div>
+</section>
+
+<!-- 4. Rešitev -->
+<section class="slide" style="padding-right:0">
+  <div class="row" style="gap:70px;align-items:center;height:100%">
+    <div style="flex:0 0 700px">
+      <div class="kicker">Rešitev</div>
+      <h2 style="font-size:68px">Proračun, ki se <span class="grad">polni sam.</span></h2>
+      <ul class="steps" style="margin-top:56px">
+        <li><span><b>Ničelni proračun</b> – razporedi ves denar po kategorijah in takoj veš, koliko lahko še porabiš.</span></li>
+        <li><span><b>Samodejni uvoz</b> iz OTP banke in NLB (PSD2) ali iz datoteke CSV.</span></li>
+        <li><span><b>Tvoji podatki</b> – teče na tvojem strežniku, brez naročnine.</span></li>
+      </ul>
+    </div>
+    <img class="shot" src="posnetki/02-pregled.png" style="width:1150px;margin-right:-180px">
+  </div>
+  <div class="foot"><span>Skrinja</span><span>4</span></div>
+</section>
+
+<!-- 5. Pot 1 -->
+<section class="slide">
+  <div class="kicker">Demo · pot 1</div>
+  <h2 style="font-size:64px">Vnos v 4 klikih, razporeditev v enem pogledu</h2>
+  <div class="row" style="margin-top:56px;gap:44px">
+    <img class="shot" src="posnetki/03-nova-transakcija.png" style="width:810px">
+    <img class="shot" src="posnetki/04-proracun.png" style="width:810px">
+  </div>
+  <div class="row" style="margin-top:34px;gap:44px;font-size:28px;color:#bdb4d6">
+    <p style="width:810px">Pravilo samodejno predlaga kategorijo (Mercator → Hrana in trgovina).</p>
+    <p style="width:810px">Ko je »Še za razporeditev« 0 €, ima vsak evro svojo nalogo.</p>
+  </div>
+  <div class="foot"><span>Skrinja</span><span>5</span></div>
+</section>
+
+<!-- 6. Pot 2 -->
+<section class="slide">
+  <div class="row" style="gap:80px;align-items:center;height:100%">
+    <div style="flex:0 0 720px">
+      <div class="kicker">Demo · pot 2</div>
+      <h2 style="font-size:64px">Sinhronizacija z banko</h2>
+      <ol class="steps">
+        <li><span>Preveri <b>soglasje</b> – ob poteku ga obnoviš v mobilni banki (SCA).</span></li>
+        <li><span>Pridobi transakcije; ob izpadu banke <b>3 poskusi</b>.</span></li>
+        <li><span>Preskoči <b>podvojene</b> (ID banke).</span></li>
+        <li><span>Razvrsti po tvojih <b>pravilih</b>.</span></li>
+        <li><span>Ti <b>potrdiš</b> – proračun se osveži.</span></li>
+      </ol>
+    </div>
+    <div style="position:relative;flex:1;height:760px">
+      <img class="shot" src="posnetki/07-za-pregled.png" style="width:980px;position:absolute;right:-60px;top:0">
+      <img class="shot" src="posnetki/05-sinhronizacija.png" style="width:620px;position:absolute;left:-20px;bottom:0">
+    </div>
+  </div>
+  <div class="foot"><span>Skrinja</span><span>6</span></div>
+</section>
+
+<!-- 7. Primerjava -->
+<section class="slide">
+  <div class="kicker">Zakaj Skrinja</div>
+  <h2 style="font-size:68px">Edina, ki združi vse tri.</h2>
+  <table>
+    <thead><tr><th></th><th>Excel</th><th>YNAB</th><th class="us">Skrinja</th></tr></thead>
+    <tbody>
+      <tr><td>Ničelni proračun</td><td class="mid">ročno</td><td class="yes">da</td><td class="us yes">da</td></tr>
+      <tr><td>Uvoz iz OTP banke in NLB</td><td class="no">ne</td><td class="no">ne / nezanesljivo</td><td class="us yes">da – PSD2 in CSV</td></tr>
+      <tr><td>Kje so podatki</td><td>lokalno</td><td class="no">oblak v ZDA</td><td class="us yes">tvoj strežnik</td></tr>
+      <tr><td>Cena</td><td class="yes">brezplačno</td><td class="no">naročnina</td><td class="us yes">brezplačno</td></tr>
+      <tr><td>Slovenski vmesnik in zneski</td><td class="mid">delno</td><td class="no">ne</td><td class="us yes">da</td></tr>
+    </tbody>
+  </table>
+  <div class="foot"><span>Skrinja</span><span>7</span></div>
+</section>
+
+<!-- 8. Testiranje -->
+<section class="slide">
+  <div class="kicker">Testiranje z uporabniki</div>
+  <h2 style="font-size:68px">Kaj smo se naučili</h2>
+  <div class="row" style="margin-top:70px;gap:120px">
+    <div><div class="stat grad">3</div><div class="stat-l">testni uporabniki</div></div>
+    <div><div class="stat"><span class="todo">[_/15]</span></div><div class="stat-l">uspešno rešenih nalog</div></div>
+    <div><div class="stat"><span class="todo">[_ s]</span></div><div class="stat-l">povprečen čas vnosa transakcije</div></div>
+  </div>
+  <div class="cards" style="grid-template-columns:1fr 1fr;margin-top:70px">
+    <div class="card"><h3>Ugotovitve</h3><p><span class="todo">[DOPOLNI: kaj je uporabnike zmotilo]</span></p></div>
+    <div class="card"><h3>Kaj sem spremenil</h3><p><span class="todo">[DOPOLNI: izboljšave po testiranju]</span></p></div>
+  </div>
+  <div class="foot"><span>Skrinja</span><span>8</span></div>
+</section>
+
+<!-- 9. Tehnologija -->
+<section class="slide">
+  <div class="kicker">Tehnologija</div>
+  <h2 style="font-size:68px">Od prototipa do lastnega strežnika</h2>
+  <div class="cards" style="grid-template-columns:1fr 1fr">
+    <div class="card"><div class="ico">⚡</div><h3>Prototip (danes)</h3><p>Next.js + TypeScript na Vercelu. Podatki v brskalniku, bančna povezava simulirana. Zneski v centih – brez zaokrožitvenih napak.</p></div>
+    <div class="card"><div class="ico">🔒</div><h3>Različica 1.0</h3><p>React + FastAPI + SQLite v Dockerju na lastnem strežniku. Banke prek licenciranega ponudnika (Enable Banking). Argon2id, AES-256-GCM, HTTPS.</p></div>
+  </div>
+  <div class="foot"><span>Skrinja</span><span>9</span></div>
+</section>
+
+<!-- 10. Načrt -->
+<section class="slide">
+  <div class="kicker">Naslednji koraki</div>
+  <h2 style="font-size:68px">Pot do izdaje 1.0</h2>
+  <div class="tl">
+    <div class="m"><b>M2</b><span>30. 11. 2026</span><p>Strežnik in jedro proračuna</p></div>
+    <div class="m"><b>M3</b><span>31. 12. 2026</span><p>Uvoz resničnih CSV iz OTP in NLB</p></div>
+    <div class="m"><b>M4</b><span>28. 2. 2027</span><p>Prava povezava z OTP banko</p></div>
+    <div class="m"><b>M5</b><span>31. 3. 2027</span><p>Kopije, Docker, varnostni pregled</p></div>
+    <div class="m"><b>M6</b><span>30. 4. 2027</span><p>Izdaja 1.0 in navodila</p></div>
+  </div>
+  <div class="foot"><span>Skrinja</span><span>10</span></div>
+</section>
+
+<!-- 11. Hvala -->
+<section class="slide" style="justify-content:center;align-items:flex-start">
+  <div class="kicker">Preizkusi sam</div>
+  <h1 style="font-size:120px">Hvala!<br><span class="grad">Vprašanja?</span></h1>
+  <p class="lead" style="font-size:40px;color:#e9e3ff;margin-top:60px"><span class="todo">[DOPOLNI: https://skrinja.vercel.app]</span></p>
+  <p class="lead" style="margin-top:18px">Prijava: <b style="color:#fff">demo</b> / <b style="color:#fff">skrinja</b></p>
+  <div class="foot"><span>Timotej Somer · SK2</span><span>11</span></div>
+</section>
+
+</body>
+</html>

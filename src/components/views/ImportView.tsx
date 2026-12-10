@@ -119,7 +119,7 @@ export default function ImportView() {
               }}
             >
               <Upload size={26} style={{ color: "var(--accent-strong)" }} />
-              <div style={{ fontWeight: 600, marginTop: 8 }}>{fileName ?? "Povleci datoteko sem ali klikni za izbiro"}</div>
+              <div style={{ fontWeight: 500, marginTop: 8 }}>{fileName ?? "Povleci datoteko sem ali klikni za izbiro"}</div>
               <div className="small muted">CSV, ločen s podpičjem ali vejico · UTF-8 ali Windows-1250</div>
               <input ref={inputRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => onFile(e.target.files?.[0])} />
             </div>

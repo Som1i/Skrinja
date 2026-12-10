@@ -96,3 +96,8 @@ export function stableHash(s: string): string {
   }
   return (h1 >>> 0).toString(16).padStart(8, "0") + (h2 >>> 0).toString(16).padStart(8, "0");
 }
+
+/** SHA-256 v base64 (za rezervne kode 2FA). */
+export async function sha256(s: string): Promise<string> {
+  return toB64(await crypto.subtle.digest("SHA-256", enc.encode(s)));
+}

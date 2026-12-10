@@ -20,7 +20,7 @@ import { computeMonth, goalInfo, type MonthBudget } from "@/lib/budget";
 import { addMonths, centsToInput, currentMonth, money, monthLabel, parseAmount, uid } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import type { Category, State } from "@/lib/types";
-import { AmountPill, CategorySelect, Modal } from "../ui";
+import { AmountPill, CategorySelect, Figure, Modal } from "../ui";
 
 export default function BudgetView() {
   const { state, update, notify } = useStore();
@@ -71,7 +71,7 @@ export default function BudgetView() {
           <button className="btn icon" onClick={() => setMonth((m) => addMonths(m, -1))} aria-label="Prejšnji mesec">
             <ChevronLeft size={18} />
           </button>
-          <h2 style={{ margin: 0, fontSize: 22, minWidth: 170, textAlign: "center", letterSpacing: "-0.02em" }}>{monthLabel(month)}</h2>
+          <h2 style={{ margin: 0, fontSize: 22, minWidth: 170, textAlign: "center" }}>{monthLabel(month)}</h2>
           <button className="btn icon" onClick={() => setMonth((m) => addMonths(m, 1))} aria-label="Naslednji mesec">
             <ChevronRight size={18} />
           </button>
@@ -96,12 +96,12 @@ export default function BudgetView() {
         <div className="row wrap between">
           <div>
             <div className="label">Še za razporeditev</div>
-            <div className="big num" style={{ fontSize: 34 }}>{money(b.readyToAssign)}</div>
+            <div className="big" style={{ fontSize: 40, margin: "12px 0 8px" }}><Figure cents={b.readyToAssign} /></div>
             <div className="sub">
               {b.readyToAssign > 0
                 ? "Razporedi ta denar po kategorijah spodaj – vpiši znesek v stolpec »Dodeljeno«."
                 : b.readyToAssign === 0
-                  ? "Vsak evro ima svojo nalogo ✓"
+                  ? "Vsak evro ima svojo nalogo"
                   : "Dodelil si več, kot imaš na voljo. Zmanjšaj dodelitve."}
             </div>
           </div>
@@ -178,7 +178,7 @@ function HeroStat({ label, value }: { label: string; value: number }) {
   return (
     <div>
       <div className="label" style={{ fontSize: 12 }}>{label}</div>
-      <div className="num" style={{ fontWeight: 700, fontSize: 17 }}>{money(value)}</div>
+      <div className="num" style={{ fontWeight: 500, fontSize: 17 }}>{money(value)}</div>
     </div>
   );
 }
@@ -393,7 +393,7 @@ function MiniStat({ label, v, colored }: { label: string; v: number; colored?: b
   return (
     <div className="card" style={{ padding: 12, boxShadow: "none" }}>
       <div className="small muted">{label}</div>
-      <div className={`num ${colored ? (v < 0 ? "neg" : v > 0 ? "pos" : "") : ""}`} style={{ fontWeight: 700, fontSize: 16 }}>{money(v)}</div>
+      <div className={`num ${colored ? (v < 0 ? "neg" : v > 0 ? "pos" : "") : ""}`} style={{ fontWeight: 500, fontSize: 16 }}>{money(v)}</div>
     </div>
   );
 }

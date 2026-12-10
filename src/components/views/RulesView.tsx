@@ -53,7 +53,7 @@ export default function RulesView() {
               <div key={r.id} className="list-item">
                 <span className="badge" style={{ minWidth: 30, justifyContent: "center" }}>{i + 1}</span>
                 <div className="grow">
-                  <div style={{ fontWeight: 600 }}>{ruleLabel(r)}</div>
+                  <div style={{ fontWeight: 500 }}>{ruleLabel(r)}</div>
                   <div className="small muted">→ {categoryName(state, r.categoryId)} · ujema se s {matches(r)} transakcijami</div>
                 </div>
                 <div className="row" style={{ gap: 4 }}>

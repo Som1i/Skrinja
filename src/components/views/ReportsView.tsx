@@ -68,7 +68,7 @@ export default function ReportsView() {
                     <div className="bar-track">
                       <span style={{ width: `${(s.value / spending[0].value) * 100}%`, background: `var(--chart-${(i % 6) + 1})` }} />
                     </div>
-                    <span className="num" style={{ fontWeight: 600, minWidth: 90, textAlign: "right" }}>{money(s.value)}</span>
+                    <span className="num" style={{ fontWeight: 500, minWidth: 90, textAlign: "right" }}>{money(s.value)}</span>
                   </div>
                 ))}
               </div>
@@ -105,7 +105,7 @@ export default function ReportsView() {
                     <td>{monthLabel(f.month)}</td>
                     <td className="right num pos">{money(f.income)}</td>
                     <td className="right num">{money(f.spending)}</td>
-                    <td className={`right num ${f.income - f.spending < 0 ? "neg" : "pos"}`} style={{ fontWeight: 650 }}>{money(f.income - f.spending)}</td>
+                    <td className={`right num ${f.income - f.spending < 0 ? "neg" : "pos"}`} style={{ fontWeight: 500 }}>{money(f.income - f.spending)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -130,7 +130,7 @@ export default function ReportsView() {
                   return (
                     <tr key={n.month}>
                       <td>{monthLabel(n.month)}</td>
-                      <td className="right num" style={{ fontWeight: 650 }}>{money(n.value)}</td>
+                      <td className="right num" style={{ fontWeight: 500 }}>{money(n.value)}</td>
                       <td className={`right num ${diff < 0 ? "neg" : diff > 0 ? "pos" : "muted"}`}>{i ? money(diff) : "—"}</td>
                     </tr>
                   );

@@ -97,6 +97,19 @@ export function Money({ cents, colored, signed }: { cents: number; colored?: boo
   return <span className={`num ${cls}`}>{signed && cents > 0 ? "+" : ""}{money(cents)}</span>;
 }
 
+/** Podpis: znesek z utišanimi centi, npr. 1.364<span>,00 €</span>. */
+export function Figure({ cents, signed, className = "" }: { cents: number; signed?: boolean; className?: string }) {
+  const s = money(cents);
+  const i = s.lastIndexOf(",");
+  return (
+    <span className={`figure ${className}`}>
+      {signed && cents > 0 ? "+" : ""}
+      {s.slice(0, i)}
+      <span className="cents">{s.slice(i)}</span>
+    </span>
+  );
+}
+
 export function Empty({ icon, title, children }: { icon: React.ReactNode; title: string; children?: React.ReactNode }) {
   return (
     <div className="empty">
@@ -188,16 +201,16 @@ export function initials(name: string): string {
 }
 
 const BANK_COLORS: Record<string, string> = {
-  "OTP banka": "linear-gradient(135deg,#2e7d32,#66bb6a)",
-  NLB: "linear-gradient(135deg,#1e3a8a,#3b82f6)",
-  "Delavska hranilnica": "linear-gradient(135deg,#b45309,#f59e0b)",
-  "Intesa Sanpaolo": "linear-gradient(135deg,#0f766e,#14b8a6)",
+  "OTP banka": "#3f7a4a",
+  NLB: "#2b4a7e",
+  "Delavska hranilnica": "#8a5a1e",
+  "Intesa Sanpaolo": "#2b6b66",
 };
 
 export function BankBadge({ bank }: { bank: string }) {
   const short = bank === "OTP banka" ? "OTP" : bank === "Delavska hranilnica" ? "DH" : bank === "Intesa Sanpaolo" ? "IS" : bank;
   return (
-    <span className="bank-logo" style={{ background: BANK_COLORS[bank] ?? "var(--accent-grad)" }} aria-hidden="true">
+    <span className="bank-logo" style={{ background: BANK_COLORS[bank] ?? "var(--surface-3)" }} aria-hidden="true">
       {short}
     </span>
   );

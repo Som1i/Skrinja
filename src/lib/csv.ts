@@ -2,6 +2,7 @@
 
 import { stableHash } from "./crypto";
 import { addDays, addMonths, currentMonth, date as fmtDate, parseAmount, today } from "./format";
+import { suggestCategory } from "./ai/categorize";
 import { matchCategory } from "./rules";
 import { INCOME, type Category, type State, type Transaction } from "./types";
 
@@ -174,6 +175,7 @@ export function buildImport(
       payee,
       memo,
       splits: [{ categoryId: cat, amount }],
+      suggestedCategoryId: cat ? undefined : suggestCategory(state, { payee, memo, amount })?.categoryId ?? null,
       status: "nova",
       source: "csv",
       externalId,

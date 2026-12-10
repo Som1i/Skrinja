@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Plus, Split as SplitIcon, Trash2, WandSparkles, X } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Plus, ScanLine, Split as SplitIcon, Trash2, WandSparkles, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { addTransfer, deleteTransaction, upsertTransaction } from "@/lib/actions";
 import { centsToInput, money, parseAmount, today, uid } from "@/lib/format";
@@ -116,6 +116,7 @@ export default function TransactionForm({
       source: tx?.source ?? "rocno",
       externalId: tx?.externalId,
       manualCategory: manualCat || splitMode,
+      receipt: tx?.receipt ?? preset?.receipt,
     };
     update((d) => {
       if (tx?.transferId) deleteTransaction(d, tx.id);
@@ -147,12 +148,21 @@ export default function TransactionForm({
             Prekliči
           </button>
           <button type="submit" form="tx-form" className="btn primary">
-            Shrani <span className="kbd" style={{ background: "transparent", color: "inherit", borderColor: "rgba(255,255,255,.35)" }}>Enter</span>
+            Shrani <span className="kbd on-primary">Enter</span>
           </button>
         </>
       }
     >
       <form id="tx-form" onSubmit={save} className="stack" style={{ gap: 16 }}>
+        {base.receipt && (
+          <div className="banner info">
+            <ScanLine size={18} />
+            <div className="small grow">
+              Podatki so prebrani s skeniranega računa. Preveri jih in po potrebi popravi pred shranjevanjem.
+              {base.receipt.image ? " Slika bo shranjena kot priloga." : " Slika ne bo shranjena."}
+            </div>
+          </div>
+        )}
         <div className="seg" role="group" aria-label="Vrsta transakcije" style={{ alignSelf: "flex-start" }}>
           <button type="button" aria-pressed={kind === "odliv"} onClick={() => setKind("odliv")}>
             <ArrowUpRight size={14} /> Odliv
@@ -285,7 +295,7 @@ export default function TransactionForm({
                     <Plus size={14} /> Dodaj del
                   </button>
                   <span className={`small num ${splitRemaining === 0 ? "pos" : "warn-text"}`}>
-                    {splitRemaining === 0 ? "Vsota se ujema ✓" : `Še za razdelitev: ${money(splitRemaining)}`}
+                    {splitRemaining === 0 ? "Vsota se ujema" : `Še za razdelitev: ${money(splitRemaining)}`}
                   </span>
                 </div>
               </div>

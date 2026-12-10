@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCheck, Check, Inbox, RefreshCw, WandSparkles } from "lucide-react";
+import { Bot, CheckCheck, Check, Inbox, RefreshCw, WandSparkles } from "lucide-react";
 import { useState } from "react";
 import { confirmTransactions, reapplyRules, setCategory, upsertRule } from "@/lib/actions";
 import { date, money, plural, txWord, uid } from "@/lib/format";
@@ -21,6 +21,17 @@ export default function ReviewView() {
 
   const allSelected = list.length > 0 && list.every((t) => selected.has(t.id));
   const uncategorized = list.filter((t) => !t.transferId && t.splits.some((s) => s.categoryId === null));
+  const aiOn = state.settings.aiEnabled;
+  const suggestionOf = (t: Transaction) =>
+    aiOn && t.splits.length === 1 && t.splits[0].categoryId === null && t.suggestedCategoryId ? t.suggestedCategoryId : null;
+  const withSuggestion = list.filter((t) => suggestionOf(t));
+
+  function acceptAll() {
+    update((d) => {
+      for (const t of withSuggestion) setCategory(d, t.id, t.suggestedCategoryId!);
+    });
+    notify(`${plural(withSuggestion.length, "Sprejet", "Sprejeta", "Sprejeti", "Sprejetih")} ${withSuggestion.length} AI ${plural(withSuggestion.length, "predlog", "predloga", "predlogi", "predlogov")}. Preveri jih in potrdi.`);
+  }
 
   function toggle(id: string) {
     setSelected((s) => {
@@ -68,7 +79,11 @@ export default function ReviewView() {
           <WandSparkles size={18} />
           <div className="small grow">
             {uncategorized.length} {txWord(uncategorized.length)} {plural(uncategorized.length, "nima", "nimata", "nimajo", "nima")} kategorije. Izberi jo ročno ali ustvari pravilo, da se naslednjič razvrsti samodejno.
+            {withSuggestion.length > 0 && ` Za ${withSuggestion.length} ima AI predlog.`}
           </div>
+          {withSuggestion.length > 1 && (
+            <button className="btn sm" onClick={acceptAll}><Bot size={14} /> Sprejmi vse AI predloge</button>
+          )}
         </div>
       )}
 
@@ -98,11 +113,12 @@ export default function ReviewView() {
             <div className="list">
               {list.map((t) => {
                 const cat = t.splits[0]?.categoryId ?? null;
+                const sugg = suggestionOf(t);
                 return (
                   <div key={t.id} className="list-item" style={{ flexWrap: "wrap", alignItems: "center" }}>
                     <input type="checkbox" className="checkbox" checked={selected.has(t.id)} onChange={() => toggle(t.id)} aria-label={`Izberi ${t.payee}`} />
                     <div className="grow" style={{ minWidth: 160 }}>
-                      <div style={{ fontWeight: 600 }}>{t.payee}</div>
+                      <div style={{ fontWeight: 500 }}>{t.payee}</div>
                       <div className="small muted">
                         {date(t.date)} · {accName(t.accountId)} · {SOURCE[t.source]}
                         {t.memo ? ` · ${t.memo}` : ""}
@@ -120,8 +136,26 @@ export default function ReviewView() {
                           onChange={(v) => update((d) => setCategory(d, t.id, v))}
                         />
                       )}
+                      {sugg && (
+                        <div className="ai-suggest">
+                          <span className="badge accent"><Bot size={12} /> AI predlog</span>
+                          <span className="ellipsis grow">{categoryName(state, sugg)}</span>
+                          <button className="btn ghost sm" onClick={() => update((d) => setCategory(d, t.id, sugg))}>Sprejmi</button>
+                          <button
+                            className="btn ghost icon sm"
+                            title="Sprejmi in ustvari pravilo"
+                            aria-label={`Sprejmi predlog in ustvari pravilo za ${t.payee}`}
+                            onClick={() => {
+                              update((d) => setCategory(d, t.id, sugg));
+                              setRuleFor({ ...t, splits: [{ categoryId: sugg, amount: t.amount }] });
+                            }}
+                          >
+                            <WandSparkles size={14} />
+                          </button>
+                        </div>
+                      )}
                     </div>
-                    <div style={{ width: 110, textAlign: "right", fontWeight: 650 }}>
+                    <div style={{ width: 110, textAlign: "right", fontWeight: 500 }}>
                       <Money cents={t.amount} colored signed />
                     </div>
                     <div className="row" style={{ gap: 6 }}>

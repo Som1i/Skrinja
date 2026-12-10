@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftRight, Download, Plus, Search, Split } from "lucide-react";
+import { ArrowLeftRight, Download, Filter, Paperclip, Plus, Search, Split, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { exportCsv } from "@/lib/csv";
 import { addMonths, currentMonth, date, monthLabel, monthOf, txWord } from "@/lib/format";
@@ -13,7 +13,8 @@ const SOURCE_LABEL = { rocno: "Ročno", csv: "CSV", banka: "Banka" } as const;
 
 export default function TransactionsView() {
   const { state, notify } = useStore();
-  const { openTx } = useUI();
+  const { openTx, txFilter, clearTxFilter } = useUI();
+  const idSet = useMemo(() => (txFilter ? new Set(txFilter.ids) : null), [txFilter]);
   const [q, setQ] = useState("");
   const [account, setAccount] = useState("vsi");
   const [period, setPeriod] = useState("vse");
@@ -27,6 +28,7 @@ export default function TransactionsView() {
   const list = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return state.transactions
+      .filter((t) => !idSet || idSet.has(t.id))
       .filter((t) => account === "vsi" || t.accountId === account)
       .filter((t) => period === "vse" || monthOf(t.date) === period)
       .filter((t) =>
@@ -40,7 +42,7 @@ export default function TransactionsView() {
       )
       .filter((t) => !needle || t.payee.toLowerCase().includes(needle) || t.memo.toLowerCase().includes(needle))
       .sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
-  }, [state.transactions, q, account, period, category]);
+  }, [state.transactions, q, account, period, category, idSet]);
 
   const sum = list.reduce((s, t) => s + t.amount, 0);
   const accName = (id: string) => state.accounts.find((a) => a.id === id)?.name ?? "—";
@@ -62,6 +64,13 @@ export default function TransactionsView() {
 
   return (
     <div className="stack" style={{ gap: 18 }}>
+      {txFilter && (
+        <div className="banner info">
+          <Filter size={18} />
+          <div className="small grow">{txFilter.label}: prikazanih je {txFilter.ids.length} {txWord(txFilter.ids.length)}.</div>
+          <button className="btn sm" onClick={clearTxFilter}><X size={14} /> Pokaži vse</button>
+        </div>
+      )}
       <div className="card card-pad">
         <div className="row wrap" style={{ gap: 10 }}>
           <div style={{ position: "relative", flex: "1 1 220px" }}>
@@ -120,7 +129,7 @@ export default function TransactionsView() {
                     <tr key={t.id} className="clickable" onClick={() => openTx(t)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && openTx(t)}>
                       <td className="num muted">{date(t.date)}</td>
                       <td>
-                        <div style={{ fontWeight: 600 }}>{t.payee}</div>
+                        <div style={{ fontWeight: 500 }}>{t.payee}{t.receipt && <Paperclip size={13} className="muted" style={{ marginLeft: 6, verticalAlign: -1 }} aria-label="Priloga: račun" />}</div>
                         {t.memo && <div className="small muted">{t.memo}</div>}
                       </td>
                       <td>{catLabel(t)}</td>
@@ -129,7 +138,7 @@ export default function TransactionsView() {
                         <span className="badge">{SOURCE_LABEL[t.source]}</span>{" "}
                         {t.status === "nova" && <span className="badge accent">Nova</span>}
                       </td>
-                      <td className="right" style={{ fontWeight: 650 }}><Money cents={t.amount} colored signed /></td>
+                      <td className="right" style={{ fontWeight: 500 }}><Money cents={t.amount} colored signed /></td>
                     </tr>
                   ))}
                 </tbody>
@@ -140,7 +149,7 @@ export default function TransactionsView() {
                 <button key={t.id} className="list-item" onClick={() => openTx(t)}>
                   <span className={`tx-icon ${t.amount > 0 ? "in" : ""}`}>{t.payee.slice(0, 2).toUpperCase()}</span>
                   <span className="grow">
-                    <span style={{ fontWeight: 600, display: "block" }} className="ellipsis">{t.payee}</span>
+                    <span style={{ fontWeight: 500, display: "block" }} className="ellipsis">{t.payee}</span>
                     <span className="small muted">{date(t.date)} · {catLabel(t)}</span>
                   </span>
                   <Money cents={t.amount} colored signed />

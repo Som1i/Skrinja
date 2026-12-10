@@ -3,6 +3,7 @@
 // transakcij« (FZ-08, FZ-09, NFZ-09).
 
 import { today, uid } from "./format";
+import { suggestCategory } from "./ai/categorize";
 import { matchCategory } from "./rules";
 import type { BankConnection, FeedTx, State, Transaction } from "./types";
 
@@ -133,6 +134,7 @@ export async function runSync(
       payee: f.payee,
       memo: f.memo,
       splits: [{ categoryId: cat, amount: f.amount }],
+      suggestedCategoryId: cat ? undefined : suggestCategory(state, f)?.categoryId ?? null,
       status: "nova",
       source: "banka",
       externalId: f.bankTxId,

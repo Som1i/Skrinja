@@ -52,7 +52,7 @@ export default function BanksView() {
                 <div className="row">
                   <BankBadge bank={c.bank} />
                   <div className="grow">
-                    <div style={{ fontWeight: 650, fontSize: 15.5 }}>{c.bank}</div>
+                    <div style={{ fontWeight: 500, fontSize: 15.5 }}>{c.bank}</div>
                     <div className="small muted">{accounts.map((a) => a.name).join(", ") || "brez računov"}</div>
                   </div>
                   {c.status === "aktivna" && !expiring && <span className="badge pos"><CheckCircle2 size={12} /> Aktivna</span>}
@@ -95,7 +95,7 @@ export default function BanksView() {
       <section className="card card-pad">
         <div className="row between">
           <div>
-            <div style={{ fontWeight: 650 }}>Simuliraj izpad banke</div>
+            <div style={{ fontWeight: 500 }}>Simuliraj izpad banke</div>
             <div className="small muted">Za preizkus: banka ne odgovori, aplikacija 3× poskusi znova z naraščajočim zamikom in napako zapiše v dnevnik.</div>
           </div>
           <Switch
@@ -115,7 +115,7 @@ export default function BanksView() {
         <section className="card card-pad">
           <div className="row between wrap">
             <div>
-              <div style={{ fontWeight: 650 }}>Simuliraj potek soglasja</div>
+              <div style={{ fontWeight: 500 }}>Simuliraj potek soglasja</div>
               <div className="small muted">Za preizkus: soglasje izbrane banke poteče včeraj. Sinhronizacija nato pokaže opozorilo in ponudi obnovo.</div>
             </div>
             <div className="row wrap">

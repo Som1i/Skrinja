@@ -17,16 +17,27 @@ import {
   Sun,
   Wallet,
   WandSparkles,
+  Bot,
+  Repeat,
+  TrendingUp,
+  Bell,
+  ScanLine,
 } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { collectNew, showBrowserNotification } from "@/lib/notifications";
 import { consentDaysLeft } from "@/lib/bank";
 import { StoreProvider, useStore } from "@/lib/store";
 import type { Transaction } from "@/lib/types";
 import LoginView from "./LoginView";
+import NotificationsModal from "./NotificationsModal";
+import ReceiptScan from "./ReceiptScan";
 import SyncModal from "./SyncModal";
 import TransactionForm from "./TransactionForm";
 import { Logo, Modal, Toasts, initials } from "./ui";
 import AccountsView from "./views/AccountsView";
+import AssistantView from "./views/AssistantView";
+import ForecastView from "./views/ForecastView";
+import SubscriptionsView from "./views/SubscriptionsView";
 import BanksView from "./views/BanksView";
 import BudgetView from "./views/BudgetView";
 import DashboardView from "./views/DashboardView";
@@ -47,6 +58,9 @@ export type ViewId =
   | "uvoz"
   | "pravila"
   | "porocila"
+  | "pomocnik"
+  | "narocnine"
+  | "napoved"
   | "nastavitve";
 
 const VIEWS: { id: ViewId; label: string; icon: React.ComponentType<{ size?: number }>; section: string }[] = [
@@ -55,6 +69,9 @@ const VIEWS: { id: ViewId; label: string; icon: React.ComponentType<{ size?: num
   { id: "transakcije", label: "Transakcije", icon: ArrowLeftRight, section: "Proračun" },
   { id: "za-pregled", label: "Za pregled", icon: Inbox, section: "Proračun" },
   { id: "porocila", label: "Poročila", icon: BarChart3, section: "Proračun" },
+  { id: "pomocnik", label: "AI pomočnik", icon: Bot, section: "Pametno" },
+  { id: "narocnine", label: "Naročnine", icon: Repeat, section: "Pametno" },
+  { id: "napoved", label: "Napoved stanja", icon: TrendingUp, section: "Pametno" },
   { id: "racuni", label: "Računi", icon: Landmark, section: "Denar" },
   { id: "banke", label: "Bančne povezave", icon: RefreshCw, section: "Denar" },
   { id: "uvoz", label: "Uvoz CSV", icon: FileUp, section: "Denar" },
@@ -69,6 +86,11 @@ interface UI {
   go: (v: ViewId) => void;
   openTx: (tx?: Transaction | null, preset?: Partial<Transaction>) => void;
   openSync: (connectionId?: string) => void;
+  openScan: () => void;
+  /** Prikaže izbrane transakcije (npr. upoštevane v odgovoru AI pomočnika). */
+  showTransactions: (ids: string[], label: string) => void;
+  txFilter: { ids: string[]; label: string } | null;
+  clearTxFilter: () => void;
   theme: Theme;
   setTheme: (t: Theme) => void;
 }
@@ -111,13 +133,29 @@ function Gate() {
 }
 
 function Shell() {
-  const { state, logout } = useStore();
+  const { state, logout, update } = useStore();
   // Shell se izriše šele na odjemalcu (po nalaganju shrambe), zato lahko beremo URL in brskalnik.
   const [view, setView] = useState<ViewId>(readView);
   const [theme, setThemeState] = useState<Theme>(readTheme);
   const [txModal, setTxModal] = useState<{ tx: Transaction | null; preset?: Partial<Transaction> } | null>(null);
   const [sync, setSync] = useState<{ connectionId?: string } | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [scanOpen, setScanOpen] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
+  const [txFilter, setTxFilter] = useState<{ ids: string[]; label: string } | null>(null);
+
+  // Obvestila (FZ-32): ob vsaki spremembi podatkov preveri, ali je nastal nov dogodek.
+  useEffect(() => {
+    const fresh = collectNew(state);
+    if (!fresh.length) return;
+    update((d) => {
+      // Učinek se lahko izvede dvakrat, preden se stanje osveži: preveri ključe še enkrat.
+      const have = new Set(d.notifications.map((n) => n.key));
+      d.notifications = [...fresh.filter((n) => !have.has(n.key)), ...d.notifications].slice(0, 50);
+    });
+    fresh.forEach(showBrowserNotification);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.transactions, state.connections, state.assignments, state.notificationSettings, state.subscriptionDecisions]);
 
   useEffect(() => {
     const onHash = () => {
@@ -159,7 +197,27 @@ function Shell() {
   const resolvedDark = theme === "dark" || (theme === "system" && typeof document !== "undefined" && document.documentElement.dataset.theme === "dark");
   const current = VIEWS.find((v) => v.id === view)!;
 
-  const ui: UI = { view, go, openTx, openSync, theme, setTheme };
+  const showTransactions = useCallback(
+    (ids: string[], label: string) => {
+      setTxFilter({ ids, label });
+      go("transakcije");
+    },
+    [go],
+  );
+  const unread = state.notifications.filter((n) => !n.read).length;
+
+  const ui: UI = {
+    view,
+    go,
+    openTx,
+    openSync,
+    openScan: () => setScanOpen(true),
+    showTransactions,
+    txFilter,
+    clearTxFilter: () => setTxFilter(null),
+    theme,
+    setTheme,
+  };
 
   const sections = Array.from(new Set(VIEWS.map((v) => v.section)));
 
@@ -197,7 +255,7 @@ function Shell() {
             <div className="user-chip">
               <div className="avatar">{initials(state.user.name)}</div>
               <div className="grow">
-                <div style={{ fontWeight: 600, fontSize: 13.5 }}>{state.user.name}</div>
+                <div style={{ fontWeight: 500, fontSize: 13.5 }}>{state.user.name}</div>
                 <div className="muted small">@{state.user.username}</div>
               </div>
               <button className="btn ghost icon sm" onClick={logout} aria-label="Odjava" title="Odjava">
@@ -214,18 +272,25 @@ function Shell() {
             </div>
             <h1>{current.label}</h1>
             <div className="spacer" />
+            <button className="btn icon sm" onClick={() => setScanOpen(true)} aria-label="Skeniraj račun" title="Skeniraj račun">
+              <ScanLine size={16} />
+            </button>
+            <button className="btn icon sm bell" onClick={() => setBellOpen(true)} aria-label={`Obvestila${unread ? ` (${unread} neprebranih)` : ""}`} title="Obvestila">
+              <Bell size={16} />
+              {unread > 0 && <span className="bell-dot">{unread > 9 ? "9+" : unread}</span>}
+            </button>
             <button className="btn sm" onClick={() => openSync()} title="Sinhroniziraj z bankami">
               <RefreshCw size={15} />
               <span className="desktop-only">Sinhroniziraj</span>
             </button>
-            <button
-              className="btn icon sm"
-              onClick={() => setTheme(resolvedDark ? "light" : "dark")}
-              aria-label={resolvedDark ? "Preklopi na svetlo temo" : "Preklopi na temno temo"}
-              title={resolvedDark ? "Svetla tema" : "Temna tema"}
-            >
-              {resolvedDark ? <Sun size={16} /> : <Moon size={16} />}
-            </button>
+            <div className="theme-toggle" role="group" aria-label="Tema prikaza">
+              <button aria-pressed={!resolvedDark} onClick={() => setTheme("light")} title="Svetla tema">
+                <Sun size={15} /> <span className="desktop-only">Svetla</span>
+              </button>
+              <button aria-pressed={resolvedDark} onClick={() => setTheme("dark")} title="Temna tema">
+                <Moon size={15} /> <span className="desktop-only">Temna</span>
+              </button>
+            </div>
           </header>
 
           <main className="content" id="vsebina">
@@ -238,6 +303,9 @@ function Shell() {
             {view === "uvoz" && <ImportView />}
             {view === "pravila" && <RulesView />}
             {view === "porocila" && <ReportsView />}
+            {view === "pomocnik" && <AssistantView />}
+            {view === "narocnine" && <SubscriptionsView />}
+            {view === "napoved" && <ForecastView />}
             {view === "nastavitve" && <SettingsView />}
           </main>
         </div>
@@ -289,6 +357,16 @@ function Shell() {
       )}
 
       {txModal && <TransactionForm tx={txModal.tx} preset={txModal.preset} onClose={() => setTxModal(null)} />}
+      {scanOpen && (
+        <ReceiptScan
+          onClose={() => setScanOpen(false)}
+          onResult={(preset) => {
+            setScanOpen(false);
+            openTx(null, preset);
+          }}
+        />
+      )}
+      {bellOpen && <NotificationsModal onClose={() => setBellOpen(false)} />}
       {sync && <SyncModal connectionId={sync.connectionId} onClose={() => setSync(null)} />}
     </UICtx.Provider>
   );
@@ -297,7 +375,7 @@ function Shell() {
 export function ThemeSwitch({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => void }) {
   return (
     <div className="seg" role="group" aria-label="Tema">
-      <button aria-pressed={theme === "dark"} onClick={() => setTheme("dark")} title="Temna (črno-vijolična)">
+      <button aria-pressed={theme === "dark"} onClick={() => setTheme("dark")} title="Temna">
         <Moon size={14} /> Temna
       </button>
       <button aria-pressed={theme === "light"} onClick={() => setTheme("light")} title="Svetla">

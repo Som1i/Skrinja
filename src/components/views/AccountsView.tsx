@@ -8,7 +8,7 @@ import { dateTime, money, parseAmount, plural, today, txWord } from "@/lib/forma
 import { useStore } from "@/lib/store";
 import type { AccountType } from "@/lib/types";
 import { useUI } from "../App";
-import { Modal } from "../ui";
+import { Figure, Modal } from "../ui";
 
 export const ACCOUNT_TYPES: Record<AccountType, { label: string; icon: React.ComponentType<{ size?: number }> }> = {
   tekoci: { label: "Tekoči račun", icon: Landmark },
@@ -29,14 +29,14 @@ export default function AccountsView() {
         <div className="row wrap between">
           <div>
             <div className="label">Skupno stanje vseh računov</div>
-            <div className="big num" style={{ fontSize: 34 }}>{money(total)}</div>
+            <div className="big" style={{ fontSize: 40, margin: "12px 0 8px" }}><Figure cents={total} /></div>
             <div className="sub">{state.accounts.length} {plural(state.accounts.length, "račun", "računa", "računi", "računov")} · vsota stanj vseh računov</div>
           </div>
           <div className="row wrap">
-            <button className="btn" style={{ background: "rgba(255,255,255,.14)", borderColor: "rgba(255,255,255,.25)", color: "#fff" }} onClick={() => openTx(null, { payee: "", splits: [], transferId: "novo" })}>
+            <button className="btn" onClick={() => openTx(null, { payee: "", splits: [], transferId: "novo" })}>
               <ArrowLeftRight size={16} /> Prenos med računi
             </button>
-            <button className="btn" style={{ background: "#fff", color: "#4c1d95", borderColor: "#fff" }} onClick={() => setAddOpen(true)}>
+            <button className="btn primary" onClick={() => setAddOpen(true)}>
               <Plus size={16} /> Dodaj račun
             </button>
           </div>
@@ -54,7 +54,7 @@ export default function AccountsView() {
               <div className="row" style={{ alignItems: "flex-start" }}>
                 <span className="icon-bubble"><T.icon size={18} /></span>
                 <div className="grow">
-                  <div style={{ fontWeight: 650, fontSize: 15.5 }}>{a.name}</div>
+                  <div style={{ fontWeight: 500, fontSize: 15 }}>{a.name}</div>
                   <div className="small muted">{T.label}{a.iban ? ` · ${a.iban}` : ""}</div>
                 </div>
                 {conn ? (
@@ -63,7 +63,7 @@ export default function AccountsView() {
                   <span className="badge">Ročno</span>
                 )}
               </div>
-              <div className={`num ${bal < 0 ? "neg" : ""}`} style={{ fontSize: 26, fontWeight: 700, letterSpacing: "-0.02em", margin: "14px 0 4px" }}>{money(bal)}</div>
+              <div className={`num ${bal < 0 ? "neg" : ""}`} style={{ fontSize: 26, margin: "16px 0 4px" }}><Figure cents={bal} /></div>
               <div className="small muted">
                 Začetno stanje {money(a.startBalance)} · {count} {txWord(count)}
                 {conn?.lastSync ? ` · sinhronizirano ${dateTime(conn.lastSync)}` : ""}

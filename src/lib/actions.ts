@@ -180,3 +180,60 @@ export function revokeConnection(d: State, connectionId: string, keepTransaction
     d.accounts = d.accounts.filter((a) => !accIds.includes(a.id));
   }
 }
+
+// ---------- AI pomočnik: potrditev in razveljavitev predlaganih dejanj (FZ-27) ----------
+
+function findAction(d: State, actionId: string) {
+  for (const c of d.conversations) {
+    for (const m of c.messages) if (m.action?.id === actionId) return m.action;
+  }
+  return null;
+}
+
+/** Izvede predlagano dejanje šele po kliku »Potrdi« in ga zapiše v dnevnik. */
+export function confirmAction(d: State, actionId: string): boolean {
+  const a = findAction(d, actionId);
+  if (!a || a.status !== "caka") return false;
+  const p = a.params;
+  if (a.kind === "prenos") {
+    moveMoney(d, p.month!, p.fromCategoryId!, p.toCategoryId!, p.amount);
+  } else {
+    const id = uid("t-");
+    d.transactions.push({
+      id,
+      accountId: p.accountId!,
+      date: p.date ?? today(),
+      amount: p.amount,
+      payee: p.payee ?? "Nakup",
+      memo: "Dodano prek AI pomočnika",
+      splits: [{ categoryId: p.categoryId ?? null, amount: p.amount }],
+      status: "potrjena",
+      source: "rocno",
+      manualCategory: true,
+    });
+    a.createdTxId = id;
+  }
+  a.status = "potrjeno";
+  a.decidedAt = new Date().toISOString();
+  d.actionLog.unshift({ id: uid("dn-"), time: a.decidedAt, label: a.label, actionId });
+  return true;
+}
+
+export function rejectAction(d: State, actionId: string) {
+  const a = findAction(d, actionId);
+  if (!a || a.status !== "caka") return;
+  a.status = "zavrnjeno";
+  a.decidedAt = new Date().toISOString();
+}
+
+export function undoAction(d: State, actionId: string): boolean {
+  const a = findAction(d, actionId);
+  if (!a || a.status !== "potrjeno") return false;
+  const p = a.params;
+  if (a.kind === "prenos") moveMoney(d, p.month!, p.toCategoryId!, p.fromCategoryId!, p.amount);
+  else if (a.createdTxId) deleteTransaction(d, a.createdTxId);
+  a.status = "razveljavljeno";
+  const log = d.actionLog.find((l) => l.actionId === actionId);
+  if (log) log.undone = true;
+  return true;
+}

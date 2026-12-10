@@ -1,6 +1,7 @@
 // Demo podatki za prototip. Datumi so relativni na današnji dan, da je
 // prototip vedno »svež«, ne glede na to, kdaj ga nekdo odpre.
 
+import { DEFAULT_NOTIFICATIONS } from "./migrate";
 import { addDays, addMonths, currentMonth, today } from "./format";
 import { INCOME, type Category, type FeedTx, type State, type Transaction } from "./types";
 
@@ -95,26 +96,29 @@ export function createDemoState(): State {
       txs.push(tx(acc, iso, amount, payee, cat, extra));
     };
 
+    // Netflix se v tekočem mesecu podraži (opozorilo na strani Naročnine, FZ-30).
+    // Spremenljivi stroški se med meseci razlikujejo, stalni (naročnine, najemnina) ne.
+    const v = (cents: number) => Math.round(cents * [1, 1.27, 0.81][i]);
     push("a-otp", 1, 72000 + i * 4500, "e-Študentski servis", INCOME, bank(`otp-${k}-1`, { memo: "Izplačilo za delo" }));
     push("a-nlb", 2, 25000, "Starši – žepnina", INCOME, bank(`nlb-${k}-1`));
     push("a-otp", 3, -32000, "Najemnina – Kovač", "c-najemnina", bank(`otp-${k}-2`, { memo: "Najemnina sobe" }));
-    push("a-otp", 4, -4790, "Mercator", "c-hrana", bank(`otp-${k}-3`));
-    push("a-otp", 5, -1299, "Netflix", "c-narocnine", bank(`otp-${k}-4`));
+    push("a-otp", 4, v(-4790), "Mercator", "c-hrana", bank(`otp-${k}-3`));
+    push("a-otp", 5, i === 2 ? -1499 : -1299, "Netflix", "c-narocnine", bank(`otp-${k}-4`));
     push("a-otp", 5, -1099, "Spotify", "c-narocnine", bank(`otp-${k}-5`));
     push("a-nlb", 7, -2490, "Telekom Slovenije", "c-telefon", bank(`nlb-${k}-2`));
-    push("a-otp", 8, -5520, "Petrol", "c-prevoz", bank(`otp-${k}-6`, { memo: "Gorivo" }));
-    push("a-gotovina", 9, -380, "Kavarna Rog", "c-restavracije");
-    push("a-otp", 11, -3215, "Lidl", "c-hrana", bank(`otp-${k}-7`));
-    push("a-otp", 12, -1870, "dm drogerie", "c-zdravje", bank(`otp-${k}-8`));
+    push("a-otp", 8, v(-5520), "Petrol", "c-prevoz", bank(`otp-${k}-6`, { memo: "Gorivo" }));
+    push("a-gotovina", 9, v(-380), "Kavarna Rog", "c-restavracije");
+    push("a-otp", 11, v(-3215), "Lidl", "c-hrana", bank(`otp-${k}-7`));
+    push("a-otp", 12, v(-1870), "dm drogerie", "c-zdravje", bank(`otp-${k}-8`));
     push("a-otp", 14, -6340 - i * 410, "Elektro energija", "c-elektrika", bank(`otp-${k}-9`));
-    push("a-otp", 15, -2890, "Spar", "c-hrana", bank(`otp-${k}-10`));
-    push("a-gotovina", 16, -1200, "Kino Komuna", "c-zabava");
-    push("a-otp", 18, -4560, "Hofer", "c-hrana", bank(`otp-${k}-11`));
+    push("a-otp", 15, v(-2890), "Spar", "c-hrana", bank(`otp-${k}-10`));
+    push("a-gotovina", 16, v(-1200), "Kino Komuna", "c-zabava");
+    push("a-otp", 18, v(-4560), "Hofer", "c-hrana", bank(`otp-${k}-11`));
     push("a-nlb", 20, -2100, "LPP Urbana", "c-prevoz", bank(`nlb-${k}-3`, { memo: "Mesečna vozovnica" }));
-    push("a-otp", 22, -1650, "Pizzerija Foculus", "c-restavracije", bank(`otp-${k}-12`));
+    push("a-otp", 22, v(-1650), "Pizzerija Foculus", "c-restavracije", bank(`otp-${k}-12`));
     push("a-otp", 24, -3999 - i * 1000, "Zara", "c-oblacila", bank(`otp-${k}-13`));
-    push("a-otp", 26, -3870, "Mercator", "c-hrana", bank(`otp-${k}-14`));
-    push("a-otp", 28, -2400, "Lekarna Ljubljana", "c-zdravje", bank(`otp-${k}-15`));
+    push("a-otp", 26, v(-3870), "Mercator", "c-hrana", bank(`otp-${k}-14`));
+    push("a-otp", 28, v(-2400), "Lekarna Ljubljana", "c-zdravje", bank(`otp-${k}-15`));
   });
 
   // Prenos med lastnima računoma (FZ-15).
@@ -143,7 +147,8 @@ export function createDemoState(): State {
   // Nekaj transakcij čaka na pregled (FZ-12).
   txs.push(
     { ...tx("a-otp", t, -2180, "Tuš", "c-hrana", bank(`otp-${M}-rev1`)), status: "nova" },
-    { ...tx("a-otp", t, -1590, "Bolt", null, bank(`otp-${M}-rev2`, { memo: "Prevoz" })), status: "nova" },
+    // Brez ujemajočega pravila → AI predlog kategorije (FZ-28).
+    { ...tx("a-otp", t, -1590, "Bolt", null, bank(`otp-${M}-rev2`, { memo: "Prevoz" })), status: "nova", suggestedCategoryId: "c-prevoz" },
   );
 
   // Dodelitve po mesecih.
@@ -211,6 +216,11 @@ export function createDemoState(): State {
     connections,
     syncLog,
     bankFeed,
-    settings: { simulateOutage: false },
+    settings: { simulateOutage: false, aiEnabled: true, monthlySummary: true },
+    conversations: [],
+    actionLog: [],
+    subscriptionDecisions: {},
+    notificationSettings: structuredClone(DEFAULT_NOTIFICATIONS),
+    notifications: [],
   };
 }

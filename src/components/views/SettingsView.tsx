@@ -9,6 +9,7 @@ import { useStore } from "@/lib/store";
 import type { State } from "@/lib/types";
 import { ThemeSwitch, useUI } from "../App";
 import { Modal, download } from "../ui";
+import { AiSettings, NotificationSettingsCard, TwoFactorCard } from "./SettingsExtra";
 
 function summary(s: State) {
   return { count: s.transactions.length, sum: s.transactions.reduce((a, t) => a + t.amount, 0) };
@@ -41,7 +42,7 @@ export default function SettingsView() {
         <div className="row"><Palette size={18} className="muted" /><h3 style={{ margin: 0, fontSize: 15 }}>Videz</h3></div>
         <div className="row between wrap">
           <div>
-            <div style={{ fontWeight: 600 }}>Tema</div>
+            <div style={{ fontWeight: 500 }}>Tema</div>
             <div className="small muted">Privzeto je temna črno-vijolična tema. »Auto« sledi nastavitvi sistema.</div>
           </div>
           <ThemeSwitch theme={theme} setTheme={setTheme} />
@@ -49,7 +50,7 @@ export default function SettingsView() {
         <div className="divider" />
         <div className="row between wrap">
           <label htmlFor="disp-name">
-            <div style={{ fontWeight: 600 }}>Prikazno ime</div>
+            <div style={{ fontWeight: 500 }}>Prikazno ime</div>
             <div className="small muted">Uporabniško ime: @{state.user.username}</div>
           </label>
           <div className="row">
@@ -58,6 +59,9 @@ export default function SettingsView() {
           </div>
         </div>
       </section>
+
+      <AiSettings />
+      <NotificationSettingsCard />
 
       <section className="card card-pad stack">
         <div className="row"><Archive size={18} className="muted" /><h3 style={{ margin: 0, fontSize: 15 }}>Varnostna kopija in izvoz</h3></div>
@@ -102,13 +106,17 @@ export default function SettingsView() {
         </form>
       </section>
 
+      <TwoFactorCard />
+
       <section className="card card-pad stack">
         <div className="row"><Info size={18} className="muted" /><h3 style={{ margin: 0, fontSize: 15 }}>O prototipu</h3></div>
         <ul className="small" style={{ margin: 0, paddingLeft: 18, color: "var(--text-2)" }}>
           <li>Podatki so shranjeni samo v tvojem brskalniku (localStorage). V različici 1.0 jih hrani strežnik FastAPI s SQLite na tvojem strežniku.</li>
           <li>Povezava z bankami je simulirana (peskovnik ponudnika dostopa). Prava povezava poteka prek licenciranega ponudnika (PSD2).</li>
           <li>Zneski se računajo kot cela števila v centih, zato ni zaokrožitvenih napak.</li>
-          <li>Geslo je zgoščeno s PBKDF2-SHA-256 (v produkciji Argon2id na strežniku).</li>
+          <li>Geslo je zgoščeno s PBKDF2-SHA-256 (v produkciji Argon2id na strežniku). Koda TOTP je prava (RFC 6238) in deluje z aplikacijami za overjanje.</li>
+          <li>AI pomočnik in predlogi kategorij so simulirani v brskalniku; v izdaji 1.1 jih poganja lokalni jezikovni model (Ollama). Zneske vedno izračunajo orodja aplikacije.</li>
+          <li>Skeniranje računov uporablja vzorčne račune; OCR (Tesseract) v izdaji 1.1 teče na strežniku. Obvestila ntfy se v prototipu ne pošiljajo.</li>
         </ul>
         <div className="row wrap">
           {!confirmReset ? (

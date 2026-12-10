@@ -54,6 +54,14 @@ export interface Transaction {
   externalId?: string; // ID banke ali zgoščena vrstica CSV (za podvojitve)
   transferId?: string; // ID povezane transakcije pri prenosu
   manualCategory?: boolean; // ročna izbira ima prednost pred pravili
+  suggestedCategoryId?: string | null; // AI predlog, ko nobeno pravilo ne ustreza (FZ-28)
+  receipt?: ReceiptAttachment; // priloga: skeniran račun (FZ-29)
+}
+
+export interface ReceiptAttachment {
+  text: string; // prepoznano besedilo (OCR)
+  image?: string; // pomanjšana slika (data URL), le če jo uporabnik shrani
+  time: string; // ISO
 }
 
 export type RuleField = "payee" | "memo";
@@ -101,11 +109,97 @@ export interface FeedTx {
   memo: string;
 }
 
+export interface TotpConfig {
+  secret: string; // base32; v produkciji šifrirano z AES-256-GCM
+  backupHashes: string[]; // SHA-256 rezervnih kod; uporabljena koda se izbriše
+  enabledAt: string; // ISO
+}
+
 export interface User {
   username: string;
   name: string;
   salt: string;
   passwordHash: string;
+  totp?: TotpConfig; // dvofaktorska prijava (FZ-34)
+}
+
+// ---------- AI pomočnik (FZ-26, FZ-27) ----------
+
+export interface ToolCall {
+  name: string;
+  args: Record<string, string | number | null>;
+  summary: string; // kratek povzetek rezultata
+}
+
+export type ActionKind = "prenos" | "transakcija";
+
+export interface ProposedAction {
+  id: string;
+  kind: ActionKind;
+  label: string;
+  params: {
+    month?: string;
+    fromCategoryId?: string;
+    toCategoryId?: string;
+    amount: number; // centi (pri transakciji predznačeno)
+    date?: string;
+    payee?: string;
+    categoryId?: string | null;
+    accountId?: string;
+  };
+  status: "caka" | "potrjeno" | "zavrnjeno" | "razveljavljeno";
+  decidedAt?: string;
+  createdTxId?: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "uporabnik" | "pomocnik";
+  text: string;
+  time: string;
+  tools?: ToolCall[];
+  txIds?: string[]; // upoštevane transakcije (povezava v odgovoru)
+  action?: ProposedAction;
+}
+
+export interface Conversation {
+  id: string;
+  title: string;
+  created: string;
+  updated: string;
+  messages: ChatMessage[];
+}
+
+export interface ActionLogEntry {
+  id: string;
+  time: string;
+  label: string;
+  actionId: string;
+  undone?: boolean;
+}
+
+// ---------- Obvestila (FZ-32) ----------
+
+export type NotificationType = "prekoracitev" | "soglasje" | "velika" | "narocnina";
+
+export interface NotificationSettings {
+  enabled: boolean;
+  channel: "webpush" | "ntfy";
+  ntfyUrl: string;
+  types: Record<NotificationType, boolean>;
+  privateMode: boolean; // brez zneskov v obvestilu
+  largeThreshold: number; // centi
+}
+
+export interface SentNotification {
+  id: string;
+  key: string; // za preprečevanje podvojenih obvestil
+  type: NotificationType;
+  time: string;
+  title: string;
+  body: string;
+  channel: "webpush" | "ntfy" | "aplikacija";
+  read: boolean;
 }
 
 export interface State {
@@ -122,5 +216,12 @@ export interface State {
   bankFeed: FeedTx[];
   settings: {
     simulateOutage: boolean;
+    aiEnabled: boolean; // profil »ai« (ADR-07)
+    monthlySummary: boolean; // FZ-33
   };
+  conversations: Conversation[];
+  actionLog: ActionLogEntry[];
+  subscriptionDecisions: Record<string, "potrjena" | "zavrnjena">; // ključ = normaliziran prejemnik
+  notificationSettings: NotificationSettings;
+  notifications: SentNotification[];
 }

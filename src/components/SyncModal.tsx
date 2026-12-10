@@ -128,7 +128,7 @@ export default function SyncModal({ connectionId, onClose }: { connectionId?: st
           <div className="row">
             <BankBadge bank={conn.bank} />
             <div className="grow">
-              <div style={{ fontWeight: 650 }}>{conn.bank}</div>
+              <div style={{ fontWeight: 500 }}>{conn.bank}</div>
               <div className="small muted">
                 Povezava {index + 1} od {queue.length} · prek ponudnika dostopa (PSD2)
               </div>
@@ -225,7 +225,7 @@ export function ScaPrompt({ bank }: { bank: string }) {
       <div className="bank-sim-head">
         <BankBadge bank={bank} />
         <div className="grow">
-          <div style={{ fontWeight: 650 }}>{bank} · močna overitev (SCA)</div>
+          <div style={{ fontWeight: 500 }}>{bank} · močna overitev (SCA)</div>
           <div className="small muted">Simulacija strani banke (peskovnik ponudnika)</div>
         </div>
       </div>

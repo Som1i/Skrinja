@@ -4,7 +4,9 @@
 // v različici 1.0 pa jih hrani FastAPI strežnik s SQLite na lastnem strežniku.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { hashPassword } from "./crypto";
+import { hashPassword, sha256 } from "./crypto";
+import { migrate } from "./migrate";
+import { verifyTotp } from "./totp";
 import { DEMO_PASSWORD, createDemoState } from "./seed";
 import type { State } from "./types";
 
@@ -17,6 +19,13 @@ interface AuthState {
   loggedIn: boolean;
   fails: number;
   lockedUntil: number;
+  pending2fa?: boolean; // geslo je pravilno, čaka se koda TOTP
+}
+
+export interface LoginResult {
+  ok: boolean;
+  message?: string;
+  needCode?: boolean;
 }
 
 export interface Toast {
@@ -32,7 +41,9 @@ interface Store {
   update: (recipe: (draft: State) => void) => void;
   replace: (next: State) => void;
   reset: () => Promise<void>;
-  login: (username: string, password: string) => Promise<{ ok: boolean; message?: string }>;
+  login: (username: string, password: string) => Promise<LoginResult>;
+  verifySecondFactor: (code: string) => Promise<LoginResult>;
+  cancelSecondFactor: () => void;
   logout: () => void;
   changePassword: (oldPw: string, newPw: string) => Promise<boolean>;
   toasts: Toast[];
@@ -75,7 +86,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     let alive = true;
     (async () => {
       const saved = read<State>(DATA_KEY);
-      const s = saved && saved.version === 1 && saved.user?.passwordHash ? saved : await freshDemo();
+      const s = saved && saved.version === 1 && saved.user?.passwordHash ? migrate(saved) : await freshDemo();
       const a = read<AuthState>(AUTH_KEY) ?? { loggedIn: false, fails: 0, lockedUntil: 0 };
       if (!alive) return;
       setState(s);
@@ -104,7 +115,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const replace = useCallback((next: State) => setState(next), []);
+  const replace = useCallback((next: State) => setState(migrate(next)), []);
 
   const reset = useCallback(async () => {
     const s = await freshDemo();
@@ -119,8 +130,21 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
 
+  const registerFail = useCallback(
+    (now: number, label: string) => {
+      const fails = auth.fails + 1;
+      if (fails >= MAX_FAILS) {
+        setAuth({ loggedIn: false, fails: 0, lockedUntil: now + LOCK_MS });
+        return { ok: false, message: "5 neuspešnih poskusov: prijava je zaklenjena za 15 minut." };
+      }
+      setAuth((a) => ({ ...a, loggedIn: false, fails, lockedUntil: 0 }));
+      return { ok: false, message: `${label} Preostali poskusi: ${MAX_FAILS - fails}.` };
+    },
+    [auth.fails],
+  );
+
   const login = useCallback(
-    async (username: string, password: string) => {
+    async (username: string, password: string): Promise<LoginResult> => {
       if (!state) return { ok: false, message: "Aplikacija se še nalaga." };
       const now = Date.now();
       if (auth.lockedUntil > now) {
@@ -129,22 +153,48 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       const hash = await hashPassword(password, state.user.salt);
       if (username.trim().toLowerCase() === state.user.username && hash === state.user.passwordHash) {
+        // Z vklopljeno 2FA je potreben še drugi korak (FZ-34).
+        if (state.user.totp) {
+          setAuth((a) => ({ ...a, pending2fa: true }));
+          return { ok: false, needCode: true };
+        }
         setAuth({ loggedIn: true, fails: 0, lockedUntil: 0 });
         return { ok: true };
       }
-      const fails = auth.fails + 1;
-      if (fails >= MAX_FAILS) {
-        setAuth({ loggedIn: false, fails: 0, lockedUntil: now + LOCK_MS });
-        return { ok: false, message: "5 neuspešnih poskusov: prijava je zaklenjena za 15 minut." };
-      }
-      setAuth({ loggedIn: false, fails, lockedUntil: 0 });
-      return {
-        ok: false,
-        message: `Napačno uporabniško ime ali geslo. Preostali poskusi: ${MAX_FAILS - fails}.`,
-      };
+      return registerFail(now, "Napačno uporabniško ime ali geslo.");
     },
-    [state, auth],
+    [state, auth, registerFail],
   );
+
+  const verifySecondFactor = useCallback(
+    async (code: string): Promise<LoginResult> => {
+      if (!state?.user.totp || !auth.pending2fa) return { ok: false, message: "Najprej vnesi geslo." };
+      const now = Date.now();
+      if (auth.lockedUntil > now) {
+        return { ok: false, message: "Preveč neuspešnih poskusov. Prijava je začasno zaklenjena." };
+      }
+      const clean = code.replace(/\s/g, "");
+      if (/^\d{6}$/.test(clean) && (await verifyTotp(state.user.totp.secret, clean))) {
+        setAuth({ loggedIn: true, fails: 0, lockedUntil: 0 });
+        return { ok: true };
+      }
+      // Rezervna koda: enkratna, shranjena le kot zgoščena vrednost.
+      const h = await sha256(clean.toUpperCase().replace(/-/g, ""));
+      if (state.user.totp.backupHashes.includes(h)) {
+        update((d) => {
+          d.user.totp!.backupHashes = d.user.totp!.backupHashes.filter((x) => x !== h);
+        });
+        setAuth({ loggedIn: true, fails: 0, lockedUntil: 0 });
+        return { ok: true, message: "Uporabljena je bila rezervna koda. Vsako je mogoče uporabiti le enkrat." };
+      }
+      const r = registerFail(now, "Koda ni pravilna.");
+      setAuth((a) => ({ ...a, pending2fa: a.lockedUntil > now ? false : true }));
+      return r;
+    },
+    [state, auth, registerFail, update],
+  );
+
+  const cancelSecondFactor = useCallback(() => setAuth((a) => ({ ...a, pending2fa: false })), []);
 
   const logout = useCallback(() => setAuth({ loggedIn: false, fails: 0, lockedUntil: 0 }), []);
 
@@ -165,9 +215,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<Store | null>(
     () =>
       state
-        ? { state, ready: true, auth, update, replace, reset, login, logout, changePassword, toasts, notify, dismissToast }
+        ? { state, ready: true, auth, update, replace, reset, login, verifySecondFactor, cancelSecondFactor, logout, changePassword, toasts, notify, dismissToast }
         : null,
-    [state, auth, update, replace, reset, login, logout, changePassword, toasts, notify, dismissToast],
+    [state, auth, update, replace, reset, login, verifySecondFactor, cancelSecondFactor, logout, changePassword, toasts, notify, dismissToast],
   );
 
   if (!value) {

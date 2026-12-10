@@ -198,3 +198,32 @@ begin
     );
   end loop;
 end $$;
+
+-- ---------- Povezave z bankami (PSD2 prek Enable Banking ali GoCardless) ----------
+-- Zaženi tudi samostojno, če je osnovna shema že nameščena.
+create table if not exists public.bank_connections (
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  id text not null,
+  provider text not null check (provider in ('enable', 'gocardless')),
+  bank_name text not null,
+  bank_id text not null, -- ime banke (Enable Banking) ali ID ustanove (GoCardless)
+  status text not null default 'caka' check (status in ('caka', 'aktivna', 'potekla', 'napaka')),
+  ref text, -- session_id (Enable Banking) ali ID zahtevka (GoCardless); brez ključa aplikacije ni uporaben
+  valid_until timestamptz,
+  last_sync timestamptz,
+  last_error text,
+  accounts jsonb not null default '[]', -- [{remoteId, accountId, iban, name}]
+  created_at timestamptz not null default now(),
+  primary key (user_id, id)
+);
+
+alter table public.bank_connections enable row level security;
+drop policy if exists "lastnik" on public.bank_connections;
+create policy "lastnik" on public.bank_connections for all to authenticated
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Transakcije iz banke
+alter table public.transactions drop constraint if exists transactions_source_check;
+alter table public.transactions add constraint transactions_source_check check (source in ('rocno', 'csv', 'banka'));
+
+notify pgrst, 'reload schema';

@@ -34,6 +34,7 @@ import TransactionForm from "./TransactionForm";
 import { Logo, Modal, Toasts, initials } from "./ui";
 import AccountsView from "./views/AccountsView";
 import AssistantView from "./views/AssistantView";
+import BanksView, { useBankReturn } from "./views/BanksView";
 import ForecastView from "./views/ForecastView";
 import SubscriptionsView from "./views/SubscriptionsView";
 import BudgetView from "./views/BudgetView";
@@ -52,6 +53,7 @@ export type ViewId =
   | "za-pregled"
   | "racuni"
   | "uvoz"
+  | "banke"
   | "pravila"
   | "porocila"
   | "pomocnik"
@@ -69,6 +71,7 @@ const VIEWS: { id: ViewId; label: string; icon: React.ComponentType<{ size?: num
   { id: "narocnine", label: "Naročnine", icon: Repeat, section: "Pametno" },
   { id: "napoved", label: "Napoved stanja", icon: TrendingUp, section: "Pametno" },
   { id: "racuni", label: "Računi", icon: Landmark, section: "Denar" },
+  { id: "banke", label: "Bančne povezave", icon: Landmark, section: "Denar" },
   { id: "uvoz", label: "Uvoz CSV", icon: FileUp, section: "Denar" },
   { id: "pravila", label: "Pravila", icon: WandSparkles, section: "Denar" },
   { id: "nastavitve", label: "Nastavitve", icon: Settings, section: "Sistem" },
@@ -223,6 +226,7 @@ function Shell() {
 
   return (
     <UICtx.Provider value={ui}>
+      <BankReturn />
       <div className="app">
         <header className="topbar">
           <div className="tb-left">
@@ -278,6 +282,7 @@ function Shell() {
           {view === "transakcije" && <TransactionsView />}
           {view === "za-pregled" && <ReviewView />}
           {view === "racuni" && <AccountsView />}
+          {view === "banke" && <BanksView />}
           {view === "uvoz" && <ImportView />}
           {view === "pravila" && <RulesView />}
           {view === "porocila" && <ReportsView />}
@@ -394,4 +399,14 @@ export function ThemeSwitch({ theme, setTheme }: { theme: Theme; setTheme: (t: T
       </button>
     </div>
   );
+}
+
+/** Po vrnitvi iz banke (PSD2) dokonča povezavo. */
+function BankReturn() {
+  const finish = useBankReturn();
+  useEffect(() => {
+    void finish();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
 }

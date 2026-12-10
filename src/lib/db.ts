@@ -189,7 +189,7 @@ export function fromRows(t: Tables, email: string): State {
         memo: r.memo as string,
         splits: (splits.get(r.id as string) ?? []).map((x) => ({ categoryId: cat(x), amount: x.amount as number })),
         status: r.status as "nova" | "potrjena",
-        source: r.source as "rocno" | "csv",
+        source: r.source as State["transactions"][number]["source"],
         externalId: (r.external_id as string) ?? undefined,
         transferId: (r.transfer_id as string) ?? undefined,
         manualCategory: (r.manual_category as boolean) || undefined,

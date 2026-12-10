@@ -9,7 +9,7 @@ import type { Transaction } from "@/lib/types";
 import { useUI } from "../App";
 import { CategorySelect, Empty, Modal, Money, categoryName } from "../ui";
 
-const SOURCE = { rocno: "Ročni vnos", csv: "Uvoz CSV" } as const;
+const SOURCE = { rocno: "Ročni vnos", csv: "Uvoz CSV", banka: "Banka" } as const;
 
 export default function ReviewView() {
   const { state, update, notify } = useStore();

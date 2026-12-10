@@ -37,7 +37,7 @@ export interface Split {
   amount: number;
 }
 
-export type TxSource = "rocno" | "csv";
+export type TxSource = "rocno" | "csv" | "banka";
 
 export interface Transaction {
   id: string;

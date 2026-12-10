@@ -1,24 +1,22 @@
 "use client";
 
-// Stanje aplikacije. V prototipu so podatki shranjeni v brskalniku (localStorage),
-// v različici 1.0 pa jih hrani FastAPI strežnik s SQLite na lastnem strežniku.
+// Stanje aplikacije. Prijava poteka prek Supabase Auth, podatki vsakega uporabnika pa so
+// shranjeni v tabeli »budgets« (en zapis JSON na uporabnika, zaščiten s pravili RLS).
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { hashPassword, sha256 } from "./crypto";
+import type { Session } from "@supabase/supabase-js";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { sha256 } from "./crypto";
 import { migrate } from "./migrate";
+import { createEmptyState } from "./seed";
+import { supabase, supabaseConfigured } from "./supabase";
 import { verifyTotp } from "./totp";
-import { DEMO_PASSWORD, createDemoState } from "./seed";
 import type { State } from "./types";
 
-const DATA_KEY = "skrinja:data:v1";
-const AUTH_KEY = "skrinja:auth:v1";
-const MAX_FAILS = 5;
-const LOCK_MS = 15 * 60_000;
+const TWO_FA_KEY = "skrinja:2fa-ok"; // v tem zavihku je 2FA že opravljena
+const SAVE_DELAY = 600;
 
 interface AuthState {
   loggedIn: boolean;
-  fails: number;
-  lockedUntil: number;
   pending2fa?: boolean; // geslo je pravilno, čaka se koda TOTP
 }
 
@@ -38,13 +36,16 @@ interface Store {
   state: State;
   ready: boolean;
   auth: AuthState;
+  configured: boolean;
   update: (recipe: (draft: State) => void) => void;
   replace: (next: State) => void;
   reset: () => Promise<void>;
-  login: (username: string, password: string) => Promise<LoginResult>;
+  login: (email: string, password: string) => Promise<LoginResult>;
+  register: (name: string, email: string, password: string) => Promise<LoginResult>;
   verifySecondFactor: (code: string) => Promise<LoginResult>;
   cancelSecondFactor: () => void;
   logout: () => void;
+  verifyPassword: (password: string) => Promise<boolean>;
   changePassword: (oldPw: string, newPw: string) => Promise<boolean>;
   toasts: Toast[];
   notify: (message: string, kind?: Toast["kind"]) => void;
@@ -54,57 +55,96 @@ interface Store {
 const Ctx = createContext<Store | null>(null);
 let toastSeq = 0;
 
-function read<T>(key: string): T | null {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
-  } catch {
-    return null;
-  }
-}
+// Nadomestno stanje, dokler uporabnik ni prijavljen (prijavni zaslon ga ne bere).
+const EMPTY = createEmptyState("", "");
 
-function write(key: string, value: unknown) {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Zasebno okno ali poln pomnilnik – aplikacija deluje naprej v pomnilniku.
-  }
-}
+const AUTH_MESSAGES: Record<string, string> = {
+  "Invalid login credentials": "Napačen e-poštni naslov ali geslo.",
+  "Email not confirmed": "E-poštni naslov še ni potrjen. Klikni povezavo v sporočilu, ki si ga prejel.",
+  "User already registered": "Uporabnik s tem e-poštnim naslovom že obstaja.",
+};
+const authMessage = (m: string) => AUTH_MESSAGES[m] ?? (/rate limit/i.test(m) ? "Preveč poskusov. Poskusi znova čez nekaj minut." : m);
 
-async function freshDemo(): Promise<State> {
-  const s = createDemoState();
-  s.user.passwordHash = await hashPassword(DEMO_PASSWORD, s.user.salt);
-  return s;
+/** Naloži podatke uporabnika ali ustvari prazen zapis ob prvi prijavi. */
+async function loadState(session: Session): Promise<State> {
+  const { data, error } = await supabase.from("budgets").select("data").eq("user_id", session.user.id).maybeSingle();
+  if (error) throw error;
+  if (data?.data) return migrate(data.data as State);
+  const name = (session.user.user_metadata?.name as string | undefined) ?? session.user.email?.split("@")[0] ?? "";
+  const fresh = createEmptyState(name, session.user.email ?? "");
+  const ins = await supabase.from("budgets").insert({ user_id: session.user.id, data: fresh });
+  if (ins.error) throw ins.error;
+  return fresh;
 }
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<State | null>(null);
-  const [auth, setAuth] = useState<AuthState>({ loggedIn: false, fails: 0, lockedUntil: 0 });
+  const [auth, setAuth] = useState<AuthState>({ loggedIn: false });
+  const [booting, setBooting] = useState(supabaseConfigured);
   const [toasts, setToasts] = useState<Toast[]>([]);
+  const userId = useRef<string | null>(null);
+  const loadedRef = useRef(false); // ne shranjuj takoj po nalaganju
 
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const saved = read<State>(DATA_KEY);
-      const s = saved && saved.version === 1 && saved.user?.passwordHash ? migrate(saved) : await freshDemo();
-      const a = read<AuthState>(AUTH_KEY) ?? { loggedIn: false, fails: 0, lockedUntil: 0 };
-      if (!alive) return;
-      setState(s);
-      setAuth(a);
-    })();
-    return () => {
-      alive = false;
-    };
+  const notify = useCallback((message: string, kind: Toast["kind"] = "ok") => {
+    const id = ++toastSeq;
+    setToasts((t) => [...t.slice(-3), { id, message, kind }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4200);
+  }, []);
+  const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
+
+  /** Po uspešnem geslu: naloži podatke in po potrebi zahtevaj 2FA. */
+  const enter = useCallback(async (session: Session): Promise<LoginResult> => {
+    const s = await loadState(session);
+    userId.current = session.user.id;
+    loadedRef.current = false;
+    setState(s);
+    if (s.user.totp && sessionStorage.getItem(TWO_FA_KEY) !== session.user.id) {
+      setAuth({ loggedIn: false, pending2fa: true });
+      return { ok: false, needCode: true };
+    }
+    setAuth({ loggedIn: true });
+    return { ok: true };
   }, []);
 
   useEffect(() => {
-    if (state) write(DATA_KEY, state);
-  }, [state]);
+    if (!supabaseConfigured) return;
+    let alive = true;
+    supabase.auth.getSession().then(async ({ data }) => {
+      try {
+        if (alive && data.session) await enter(data.session);
+      } catch {
+        if (alive) notify("Podatkov ni bilo mogoče naložiti. Preveri povezavo.", "napaka");
+      } finally {
+        if (alive) setBooting(false);
+      }
+    });
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        userId.current = null;
+        setState(null);
+        setAuth({ loggedIn: false });
+      }
+    });
+    return () => {
+      alive = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [enter, notify]);
 
+  // Shranjevanje v Supabase z zamikom, da ne pošiljamo vsakega pritiska tipke.
   useEffect(() => {
-    // Šele po nalaganju, sicer bi začetno stanje prepisalo shranjeno prijavo.
-    if (state) write(AUTH_KEY, auth);
-  }, [auth, state]);
+    if (!state || !userId.current) return;
+    if (!loadedRef.current) {
+      loadedRef.current = true;
+      return;
+    }
+    const id = userId.current;
+    const t = setTimeout(async () => {
+      const { error } = await supabase.from("budgets").upsert({ user_id: id, data: state, updated_at: new Date().toISOString() });
+      if (error) notify("Spremembe niso shranjene. Preveri povezavo.", "napaka");
+    }, SAVE_DELAY);
+    return () => clearTimeout(t);
+  }, [state, notify]);
 
   const update = useCallback((recipe: (draft: State) => void) => {
     setState((prev) => {
@@ -115,67 +155,55 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  const replace = useCallback((next: State) => setState(migrate(next)), []);
-
-  const reset = useCallback(async () => {
-    const s = await freshDemo();
-    setState(s);
-  }, []);
-
-  const notify = useCallback((message: string, kind: Toast["kind"] = "ok") => {
-    const id = ++toastSeq;
-    setToasts((t) => [...t.slice(-3), { id, message, kind }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4200);
-  }, []);
-
-  const dismissToast = useCallback((id: number) => setToasts((t) => t.filter((x) => x.id !== id)), []);
-
-  const registerFail = useCallback(
-    (now: number, label: string) => {
-      const fails = auth.fails + 1;
-      if (fails >= MAX_FAILS) {
-        setAuth({ loggedIn: false, fails: 0, lockedUntil: now + LOCK_MS });
-        return { ok: false, message: "5 neuspešnih poskusov: prijava je zaklenjena za 15 minut." };
-      }
-      setAuth((a) => ({ ...a, loggedIn: false, fails, lockedUntil: 0 }));
-      return { ok: false, message: `${label} Preostali poskusi: ${MAX_FAILS - fails}.` };
-    },
-    [auth.fails],
+  // Obnovljena varnostna kopija obdrži identiteto prijavljenega uporabnika.
+  const replace = useCallback(
+    (next: State) => setState((prev) => ({ ...migrate(next), user: { ...next.user, username: prev?.user.username ?? next.user.username } })),
+    [],
   );
 
+  const reset = useCallback(async () => {
+    setState((prev) => createEmptyState(prev?.user.name ?? "", prev?.user.username ?? ""));
+  }, []);
+
   const login = useCallback(
-    async (username: string, password: string): Promise<LoginResult> => {
-      if (!state) return { ok: false, message: "Aplikacija se še nalaga." };
-      const now = Date.now();
-      if (auth.lockedUntil > now) {
-        const min = Math.ceil((auth.lockedUntil - now) / 60_000);
-        return { ok: false, message: `Preveč neuspešnih poskusov. Poskusi znova čez ${min} min.` };
+    async (email: string, password: string): Promise<LoginResult> => {
+      if (!supabaseConfigured) return { ok: false, message: "Povezava z bazo ni nastavljena." };
+      const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (error || !data.session) return { ok: false, message: authMessage(error?.message ?? "Prijava ni uspela.") };
+      try {
+        return await enter(data.session);
+      } catch {
+        return { ok: false, message: "Podatkov ni bilo mogoče naložiti." };
       }
-      const hash = await hashPassword(password, state.user.salt);
-      if (username.trim().toLowerCase() === state.user.username && hash === state.user.passwordHash) {
-        // Z vklopljeno 2FA je potreben še drugi korak (FZ-34).
-        if (state.user.totp) {
-          setAuth((a) => ({ ...a, pending2fa: true }));
-          return { ok: false, needCode: true };
-        }
-        setAuth({ loggedIn: true, fails: 0, lockedUntil: 0 });
-        return { ok: true };
-      }
-      return registerFail(now, "Napačno uporabniško ime ali geslo.");
     },
-    [state, auth, registerFail],
+    [enter],
+  );
+
+  const register = useCallback(
+    async (name: string, email: string, password: string): Promise<LoginResult> => {
+      if (!supabaseConfigured) return { ok: false, message: "Povezava z bazo ni nastavljena." };
+      const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { name: name.trim() } } });
+      if (error) return { ok: false, message: authMessage(error.message) };
+      if (!data.session) return { ok: true, message: "Račun je ustvarjen. Potrdi e-poštni naslov s povezavo v sporočilu, nato se prijavi." };
+      try {
+        return await enter(data.session);
+      } catch {
+        return { ok: false, message: "Podatkov ni bilo mogoče naložiti." };
+      }
+    },
+    [enter],
   );
 
   const verifySecondFactor = useCallback(
     async (code: string): Promise<LoginResult> => {
       if (!state?.user.totp || !auth.pending2fa) return { ok: false, message: "Najprej vnesi geslo." };
-      const now = Date.now();
-      if (auth.lockedUntil > now) {
-        return { ok: false, message: "Preveč neuspešnih poskusov. Prijava je začasno zaklenjena." };
-      }
+      const pass = () => {
+        sessionStorage.setItem(TWO_FA_KEY, userId.current ?? "");
+        setAuth({ loggedIn: true });
+      };
       const clean = code.replace(/\s/g, "");
       if (/^\d{6}$/.test(clean) && (await verifyTotp(state.user.totp.secret, clean))) {
-        setAuth({ loggedIn: true, fails: 0, lockedUntil: 0 });
+        pass();
         return { ok: true };
       }
       // Rezervna koda: enkratna, shranjena le kot zgoščena vrednost.
@@ -184,43 +212,63 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         update((d) => {
           d.user.totp!.backupHashes = d.user.totp!.backupHashes.filter((x) => x !== h);
         });
-        setAuth({ loggedIn: true, fails: 0, lockedUntil: 0 });
+        pass();
         return { ok: true, message: "Uporabljena je bila rezervna koda. Vsako je mogoče uporabiti le enkrat." };
       }
-      const r = registerFail(now, "Koda ni pravilna.");
-      setAuth((a) => ({ ...a, pending2fa: a.lockedUntil > now ? false : true }));
-      return r;
+      return { ok: false, message: "Koda ni pravilna." };
     },
-    [state, auth, registerFail, update],
+    [state, auth, update],
   );
 
-  const cancelSecondFactor = useCallback(() => setAuth((a) => ({ ...a, pending2fa: false })), []);
+  const logout = useCallback(() => {
+    sessionStorage.removeItem(TWO_FA_KEY);
+    void supabase.auth.signOut();
+  }, []);
 
-  const logout = useCallback(() => setAuth({ loggedIn: false, fails: 0, lockedUntil: 0 }), []);
+  const cancelSecondFactor = logout;
+
+  const verifyPassword = useCallback(
+    async (password: string) => {
+      if (!state) return false;
+      const { error } = await supabase.auth.signInWithPassword({ email: state.user.username, password });
+      return !error;
+    },
+    [state],
+  );
 
   const changePassword = useCallback(
     async (oldPw: string, newPw: string) => {
-      if (!state) return false;
-      const oldHash = await hashPassword(oldPw, state.user.salt);
-      if (oldHash !== state.user.passwordHash) return false;
-      const newHash = await hashPassword(newPw, state.user.salt);
-      update((d) => {
-        d.user.passwordHash = newHash;
-      });
-      return true;
+      if (!(await verifyPassword(oldPw))) return false;
+      const { error } = await supabase.auth.updateUser({ password: newPw });
+      return !error;
     },
-    [state, update],
+    [verifyPassword],
   );
 
-  const value = useMemo<Store | null>(
-    () =>
-      state
-        ? { state, ready: true, auth, update, replace, reset, login, verifySecondFactor, cancelSecondFactor, logout, changePassword, toasts, notify, dismissToast }
-        : null,
-    [state, auth, update, replace, reset, login, verifySecondFactor, cancelSecondFactor, logout, changePassword, toasts, notify, dismissToast],
+  const value = useMemo<Store>(
+    () => ({
+      state: state ?? EMPTY,
+      ready: !booting,
+      auth,
+      configured: supabaseConfigured,
+      update,
+      replace,
+      reset,
+      login,
+      register,
+      verifySecondFactor,
+      cancelSecondFactor,
+      logout,
+      verifyPassword,
+      changePassword,
+      toasts,
+      notify,
+      dismissToast,
+    }),
+    [state, booting, auth, update, replace, reset, login, register, verifySecondFactor, cancelSecondFactor, logout, verifyPassword, changePassword, toasts, notify, dismissToast],
   );
 
-  if (!value) {
+  if (booting) {
     return (
       <div className="boot" aria-busy="true">
         <div className="boot-logo" />

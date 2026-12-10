@@ -116,10 +116,8 @@ export interface TotpConfig {
 }
 
 export interface User {
-  username: string;
+  username: string; // e-poštni naslov iz Supabase Auth
   name: string;
-  salt: string;
-  passwordHash: string;
   totp?: TotpConfig; // dvofaktorska prijava (FZ-34)
 }
 

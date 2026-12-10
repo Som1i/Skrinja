@@ -1,26 +1,35 @@
 "use client";
 
-import { ArrowLeft, Eye, EyeOff, KeyRound, Landmark, Lock, Server, ShieldCheck, Wallet } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff, Landmark, Lock, Server, ShieldCheck, UserPlus, Wallet } from "lucide-react";
 import { useState } from "react";
-import { DEMO_PASSWORD, DEMO_USERNAME } from "@/lib/seed";
 import { useStore } from "@/lib/store";
 import { Logo } from "./ui";
 
 export default function LoginView() {
-  const { login, auth } = useStore();
-  const [username, setUsername] = useState(DEMO_USERNAME);
+  const { login, register, auth, configured } = useStore();
+  const [mode, setMode] = useState<"prijava" | "registracija">("prijava");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [info, setInfo] = useState<string | null>(null);
   const [show, setShow] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    setInfo(null);
+    if (mode === "registracija" && password.length < 8) return setError("Geslo mora imeti vsaj 8 znakov.");
     setBusy(true);
-    const r = await login(username, password);
+    const r = mode === "prijava" ? await login(email, password) : await register(name, email, password);
     setBusy(false);
-    if (!r.ok && !r.needCode) setError(r.message ?? "Prijava ni uspela.");
-    else setError(null);
+    if (!r.ok && !r.needCode) return setError(r.message ?? "Prijava ni uspela.");
+    setError(null);
+    if (r.message) {
+      setInfo(r.message);
+      setMode("prijava");
+      setPassword("");
+    }
   }
 
   if (auth.pending2fa) return <CodeStep />;
@@ -51,7 +60,7 @@ export default function LoginView() {
           </div>
           <div className="auth-feat">
             <Server size={20} />
-            <span>Lokalno gostovanje, brez naročnine in brez oblaka</span>
+            <span>Zasebna baza: vsak uporabnik vidi le svoje podatke</span>
           </div>
         </div>
       </section>
@@ -59,21 +68,32 @@ export default function LoginView() {
       <section className="auth-form">
         <form className="auth-card" onSubmit={submit} noValidate>
           <Logo size={40} />
-          <h1>Prijava v Skrinjo</h1>
-          <p className="muted" style={{ marginTop: 0 }}>Do podatkov je dostop le po prijavi.</p>
+          <h1>{mode === "prijava" ? "Prijava v Skrinjo" : "Nov račun"}</h1>
+          <p className="muted" style={{ marginTop: 0 }}>
+            {mode === "prijava" ? "Do podatkov je dostop le po prijavi." : "Podatki so shranjeni v tvojem zasebnem prostoru v bazi."}
+          </p>
 
-          <div className="banner info" style={{ margin: "18px 0" }}>
-            <KeyRound size={18} />
-            <div className="small">
-              <strong>Demo dostop:</strong> uporabnik <span className="kbd">{DEMO_USERNAME}</span>, geslo{" "}
-              <span className="kbd">{DEMO_PASSWORD}</span>
+          {!configured && (
+            <div className="banner warn" role="alert" style={{ margin: "16px 0" }}>
+              <div className="small">Povezava z bazo ni nastavljena (manjkata NEXT_PUBLIC_SUPABASE_URL in NEXT_PUBLIC_SUPABASE_ANON_KEY).</div>
             </div>
-          </div>
+          )}
+          {info && (
+            <div className="banner info" role="status" style={{ margin: "16px 0" }}>
+              <div className="small">{info}</div>
+            </div>
+          )}
 
-          <div className="stack" style={{ gap: 14 }}>
+          <div className="stack" style={{ gap: 16, marginTop: 24 }}>
+            {mode === "registracija" && (
+              <div className="field">
+                <label htmlFor="n">Ime</label>
+                <input id="n" className="input" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} required />
+              </div>
+            )}
             <div className="field">
-              <label htmlFor="u">Uporabniško ime</label>
-              <input id="u" className="input" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} />
+              <label htmlFor="u">E-poštni naslov</label>
+              <input id="u" className="input" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus required />
             </div>
             <div className="field">
               <label htmlFor="p">Geslo</label>
@@ -82,16 +102,16 @@ export default function LoginView() {
                   id="p"
                   className="input"
                   type={show ? "text" : "password"}
-                  autoComplete="current-password"
+                  autoComplete={mode === "prijava" ? "current-password" : "new-password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  autoFocus
                   style={{ paddingRight: 44 }}
+                  required
                 />
                 <button
                   type="button"
                   className="btn ghost icon sm"
-                  style={{ position: "absolute", right: 4, top: 4 }}
+                  style={{ position: "absolute", right: 6, top: 8 }}
                   onClick={() => setShow((s) => !s)}
                   aria-label={show ? "Skrij geslo" : "Pokaži geslo"}
                 >
@@ -104,12 +124,21 @@ export default function LoginView() {
                 {error}
               </div>
             )}
-            <button className="btn primary lg block" disabled={busy} type="submit">
-              <Lock size={17} /> {busy ? "Preverjam …" : "Prijava"}
+            <button className="btn primary lg block" disabled={busy || !email || !password || (mode === "registracija" && !name.trim())} type="submit">
+              {mode === "prijava" ? <Lock size={17} /> : <UserPlus size={17} />}
+              {busy ? "Preverjam …" : mode === "prijava" ? "Prijava" : "Ustvari račun"}
             </button>
-            <p className="muted small" style={{ margin: 0 }}>
-              Po 5 neuspešnih poskusih se prijava zaklene za 15 minut. Geslo je shranjeno le kot zgoščena vrednost.
-            </p>
+            <button
+              type="button"
+              className="btn ghost block"
+              onClick={() => {
+                setMode(mode === "prijava" ? "registracija" : "prijava");
+                setError(null);
+                setInfo(null);
+              }}
+            >
+              {mode === "prijava" ? "Nimaš računa? Ustvari ga" : "Že imaš račun? Prijavi se"}
+            </button>
           </div>
         </form>
       </section>

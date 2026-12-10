@@ -386,7 +386,7 @@ export default function DashboardView() {
       {!guideHidden && (
         <section className="card card-pad" aria-labelledby="guide-title">
           <div className="row between" style={{ marginBottom: 12 }}>
-            <h3 id="guide-title" style={{ margin: 0, fontSize: 17, fontWeight: 400 }}>Kako preizkusiti prototip</h3>
+            <h3 id="guide-title" style={{ margin: 0, fontSize: 17, fontWeight: 400 }}>Prvi koraki</h3>
             <button className="btn ghost icon sm" onClick={hideGuide} aria-label="Skrij vodič">
               <X size={16} />
             </button>
@@ -395,14 +395,14 @@ export default function DashboardView() {
             <div className="path-card">
               <div className="path-num">1</div>
               <div className="grow">
-                <strong>Vnos in razporeditev denarja</strong>
+                <strong>Računi in razporeditev denarja</strong>
                 <ol>
-                  <li>Dodaj novo transakcijo (npr. 12,50 € v Mercatorju).</li>
-                  <li>Odpri Proračun in razporedi »Še za razporeditev«.</li>
+                  <li>Dodaj račun z začetnim stanjem (tekoči, gotovina, prihranki).</li>
+                  <li>Odpri Proračun in razporedi »Še za razporeditev« po kategorijah.</li>
                   <li>Ko je razporejen ves denar, je znesek na ledeni kartici 0,00 €.</li>
                 </ol>
                 <div className="row wrap">
-                  <button className="btn sm primary" onClick={() => openTx()}><Plus size={14} /> Nova transakcija</button>
+                  <button className="btn sm primary" onClick={() => go("racuni")}><Plus size={14} /> Dodaj račun</button>
                   <button className="btn sm" onClick={() => go("proracun")}>Proračun <ArrowRight size={14} /></button>
                 </div>
               </div>
@@ -410,22 +410,22 @@ export default function DashboardView() {
             <div className="path-card">
               <div className="path-num">2</div>
               <div className="grow">
-                <strong>Sinhronizacija z banko</strong>
+                <strong>Transakcije</strong>
                 <ol>
-                  <li>Zaženi sinhronizacijo (OTP banka in NLB, simulirano).</li>
-                  <li>Če je soglasje poteklo, ga obnovi v mobilni banki (SCA).</li>
+                  <li>Vnesi transakcijo ročno ali skeniraj račun iz trgovine.</li>
+                  <li>Uvozi izpisek CSV ali poveži banko (povezava je simulirana).</li>
                   <li>V Za pregled potrdi nove transakcije; proračun se osveži.</li>
                 </ol>
                 <div className="row wrap">
-                  <button className="btn sm primary" onClick={() => openSync()}><RefreshCw size={14} /> Sinhroniziraj</button>
-                  <button className="btn sm" onClick={() => go("za-pregled")}>Za pregled <ArrowRight size={14} /></button>
+                  <button className="btn sm primary" onClick={() => openTx()}><Plus size={14} /> Nova transakcija</button>
+                  <button className="btn sm" onClick={() => go("uvoz")}><RefreshCw size={14} /> Uvoz CSV</button>
                 </div>
               </div>
             </div>
             <div className="path-card">
               <div className="path-num">3</div>
               <div className="grow">
-                <strong>Novo v 1.1: pametne funkcije</strong>
+                <strong>Pametne funkcije</strong>
                 <ol>
                   <li>Klikni »Vprašaj AI« spodaj levo, npr. »Koliko sem porabil za hrano?«.</li>
                   <li>Preglej zaznane naročnine in napoved stanja za 30 dni.</li>

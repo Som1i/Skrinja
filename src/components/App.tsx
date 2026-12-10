@@ -358,7 +358,7 @@ function Shell() {
               <div className="avatar" aria-hidden="true">{initials(state.user.name)}</div>
               <div className="grow">
                 <div>{state.user.name}</div>
-                <div className="muted small">@{state.user.username}</div>
+                <div className="muted small">{state.user.username}</div>
               </div>
             </div>
             <button className="nav-item mobile-only" onClick={() => { setMoreOpen(false); setScanOpen(true); }}>

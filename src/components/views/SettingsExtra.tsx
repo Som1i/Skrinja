@@ -6,7 +6,6 @@ import { Bell, Bot, Copy, Download, KeyRound, Send, ShieldCheck, ShieldOff, Undo
 import QRCode from "qrcode";
 import { useEffect, useState } from "react";
 import { undoAction } from "@/lib/actions";
-import { hashPassword } from "@/lib/crypto";
 import { dateTime, money, parseAmount, centsToInput, uid } from "@/lib/format";
 import { TYPE_LABEL } from "@/lib/notifications";
 import { useStore } from "@/lib/store";
@@ -186,8 +185,6 @@ export function TwoFactorCard() {
             setDisable(false);
             notify("Dvofaktorska prijava je izklopljena.", "info");
           }}
-          salt={state.user.salt}
-          hash={state.user.passwordHash}
         />
       )}
     </section>
@@ -270,7 +267,8 @@ function TotpSetup({ onClose }: { onClose: () => void }) {
   );
 }
 
-function DisableTotp({ onClose, onDone, salt, hash }: { onClose: () => void; onDone: () => void; salt: string; hash: string }) {
+function DisableTotp({ onClose, onDone }: { onClose: () => void; onDone: () => void }) {
+  const { verifyPassword } = useStore();
   const [pw, setPw] = useState("");
   const [error, setError] = useState<string | null>(null);
   return (
@@ -282,7 +280,7 @@ function DisableTotp({ onClose, onDone, salt, hash }: { onClose: () => void; onD
     }>
       <form id="dis-form" className="stack" onSubmit={async (e) => {
         e.preventDefault();
-        if ((await hashPassword(pw, salt)) !== hash) return setError("Geslo ni pravilno.");
+        if (!(await verifyPassword(pw))) return setError("Geslo ni pravilno.");
         onDone();
       }}>
         <p className="small" style={{ margin: 0 }}>Za izklop potrdi trenutno geslo. Rezervne kode bodo izbrisane.</p>

@@ -13,7 +13,7 @@ import { Empty } from "../ui";
 
 const STATUS_LABEL = { caka: "Čaka na potrditev", potrjeno: "Potrjeno", zavrnjeno: "Zavrnjeno", razveljavljeno: "Razveljavljeno" } as const;
 
-export default function AssistantView() {
+export default function AssistantView({ compact = false }: { compact?: boolean }) {
   const { state, update, notify } = useStore();
   const { go, showTransactions } = useUI();
   const convs = [...state.conversations].sort((a, b) => b.updated.localeCompare(a.updated));
@@ -100,52 +100,7 @@ export default function AssistantView() {
     inputRef.current?.focus();
   }
 
-  return (
-    <div className="assistant">
-      <aside className="card assistant-side">
-        <button className="btn primary block" onClick={newConversation}>
-          <MessageSquarePlus size={16} /> Nov pogovor
-        </button>
-        <div className="assistant-convs">
-          {convs.length === 0 && <p className="small muted" style={{ margin: "6px 4px" }}>Še ni pogovorov.</p>}
-          {convs.map((c) => (
-            <ConvItem key={c.id} c={c} active={c.id === activeId} onOpen={() => setActiveId(c.id)} onDelete={() => {
-              update((d) => {
-                d.conversations = d.conversations.filter((x) => x.id !== c.id);
-              });
-              if (c.id === activeId) setActiveId(null);
-            }} />
-          ))}
-        </div>
-        {convs.length > 0 && (
-          <div className="assistant-clear">
-            {!confirmClear ? (
-              <button className="btn ghost sm block" onClick={() => setConfirmClear(true)}><Trash2 size={14} /> Izbriši zgodovino</button>
-            ) : (
-              <div className="row wrap small" style={{ gap: 6 }}>
-                <span className="grow">Izbrišem vse pogovore?</span>
-                <button className="btn sm" onClick={() => setConfirmClear(false)}>Ne</button>
-                <button className="btn sm danger" onClick={() => {
-                  update((d) => { d.conversations = []; });
-                  setActiveId(null);
-                  setConfirmClear(false);
-                  notify("Zgodovina pogovorov je izbrisana.");
-                }}>Izbriši</button>
-              </div>
-            )}
-          </div>
-        )}
-        <details className="assistant-info small">
-          <summary>Kako deluje pomočnik</summary>
-          <p>Model nima dostopa do baze. Podatke dobi le prek orodij, ki zneske izračunajo v aplikaciji.</p>
-          <strong>Sistemski poziv</strong>
-          <ul>{SYSTEM_PROMPT.map((r) => <li key={r}>{r}</li>)}</ul>
-          <strong>Orodja</strong>
-          <ul>{TOOL_INFO.map((t) => <li key={t.name}><code>{t.name}</code>{t.write ? " · pisanje, s potrditvijo" : ""}</li>)}</ul>
-          <p className="muted">Prototip: model je simuliran v brskalniku. V izdaji 1.1 teče lokalno prek Ollama; podatki ne zapustijo strežnika.</p>
-        </details>
-      </aside>
-
+  const chat = (
       <section className="card assistant-main" aria-label="Pogovor z AI pomočnikom">
         <div className="assistant-log" aria-live="polite">
           {!active || active.messages.length === 0 ? (
@@ -215,6 +170,56 @@ export default function AssistantView() {
           </button>
         </form>
       </section>
+  );
+  if (compact) return chat;
+
+  return (
+    <div className="assistant">
+      <aside className="card assistant-side">
+        <button className="btn primary block" onClick={newConversation}>
+          <MessageSquarePlus size={16} /> Nov pogovor
+        </button>
+        <div className="assistant-convs">
+          {convs.length === 0 && <p className="small muted" style={{ margin: "6px 4px" }}>Še ni pogovorov.</p>}
+          {convs.map((c) => (
+            <ConvItem key={c.id} c={c} active={c.id === activeId} onOpen={() => setActiveId(c.id)} onDelete={() => {
+              update((d) => {
+                d.conversations = d.conversations.filter((x) => x.id !== c.id);
+              });
+              if (c.id === activeId) setActiveId(null);
+            }} />
+          ))}
+        </div>
+        {convs.length > 0 && (
+          <div className="assistant-clear">
+            {!confirmClear ? (
+              <button className="btn ghost sm block" onClick={() => setConfirmClear(true)}><Trash2 size={14} /> Izbriši zgodovino</button>
+            ) : (
+              <div className="row wrap small" style={{ gap: 6 }}>
+                <span className="grow">Izbrišem vse pogovore?</span>
+                <button className="btn sm" onClick={() => setConfirmClear(false)}>Ne</button>
+                <button className="btn sm danger" onClick={() => {
+                  update((d) => { d.conversations = []; });
+                  setActiveId(null);
+                  setConfirmClear(false);
+                  notify("Zgodovina pogovorov je izbrisana.");
+                }}>Izbriši</button>
+              </div>
+            )}
+          </div>
+        )}
+        <details className="assistant-info small">
+          <summary>Kako deluje pomočnik</summary>
+          <p>Model nima dostopa do baze. Podatke dobi le prek orodij, ki zneske izračunajo v aplikaciji.</p>
+          <strong>Sistemski poziv</strong>
+          <ul>{SYSTEM_PROMPT.map((r) => <li key={r}>{r}</li>)}</ul>
+          <strong>Orodja</strong>
+          <ul>{TOOL_INFO.map((t) => <li key={t.name}><code>{t.name}</code>{t.write ? " · pisanje, s potrditvijo" : ""}</li>)}</ul>
+          <p className="muted">Prototip: model je simuliran v brskalniku. V izdaji 1.1 teče lokalno prek Ollama; podatki ne zapustijo strežnika.</p>
+        </details>
+      </aside>
+
+      {chat}
     </div>
   );
 }

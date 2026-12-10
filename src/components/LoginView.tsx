@@ -26,12 +26,11 @@ export default function LoginView() {
   if (auth.pending2fa) return <CodeStep />;
 
   return (
-    <div className="auth">
+    <div className="auth-shell">
+      <div className="auth-window">
       <section className="auth-art" aria-hidden="true">
-        <div className="row" style={{ gap: 12 }}>
-          <div className="brand-mark" style={{ width: 42, height: 42 }}>
-            <Logo size={24} />
-          </div>
+        <div className="row" style={{ gap: 10, ["--logo-cut" as string]: "#cfe4f7" }}>
+          <Logo size={30} />
           <div style={{ fontWeight: 500, fontSize: 20 }}>Skrinja</div>
         </div>
         <div>
@@ -40,29 +39,26 @@ export default function LoginView() {
             Osebni proračun po metodi ničelnega proračuna, s samodejnim uvozom transakcij iz slovenskih bank. Podatki
             ostanejo na tvojem strežniku.
           </p>
-          <div className="auth-feats">
-            <div className="auth-feat">
-              <Wallet size={20} />
-              <span>Ničelni proračun: razporedi ves denar po kategorijah</span>
-            </div>
-            <div className="auth-feat">
-              <Landmark size={20} />
-              <span>OTP banka in NLB prek PSD2 ali uvoz CSV</span>
-            </div>
-            <div className="auth-feat">
-              <Server size={20} />
-              <span>Lokalno gostovanje, brez naročnine in brez oblaka</span>
-            </div>
+        </div>
+        <div className="auth-feats">
+          <div className="auth-feat">
+            <Wallet size={20} />
+            <span>Ničelni proračun: razporedi ves denar po kategorijah</span>
+          </div>
+          <div className="auth-feat">
+            <Landmark size={20} />
+            <span>OTP banka in NLB prek PSD2 ali uvoz CSV</span>
+          </div>
+          <div className="auth-feat">
+            <Server size={20} />
+            <span>Lokalno gostovanje, brez naročnine in brez oblaka</span>
           </div>
         </div>
-        <div style={{ opacity: 0.6, fontSize: 13 }}>Prototip · Timotej Somer · 2026</div>
       </section>
 
       <section className="auth-form">
         <form className="auth-card" onSubmit={submit} noValidate>
-          <div className="brand-mark" style={{ width: 48, height: 48, borderRadius: 14 }}>
-            <Logo size={26} />
-          </div>
+          <Logo size={40} />
           <h1>Prijava v Skrinjo</h1>
           <p className="muted" style={{ marginTop: 0 }}>Do podatkov je dostop le po prijavi.</p>
 
@@ -117,6 +113,7 @@ export default function LoginView() {
           </div>
         </form>
       </section>
+      </div>
     </div>
   );
 }
@@ -138,12 +135,11 @@ function CodeStep() {
   }
 
   return (
-    <div className="auth single">
+    <div className="auth-shell">
+      <div className="auth-window single">
       <section className="auth-form">
         <form className="auth-card" onSubmit={submit} noValidate>
-          <div className="brand-mark" style={{ width: 48, height: 48, borderRadius: 14 }}>
-            <ShieldCheck size={24} />
-          </div>
+          <span className="round-btn" style={{ width: 48, height: 48, borderRadius: 24 }}><ShieldCheck size={22} /></span>
           <h1>Dvofaktorska prijava</h1>
           <p className="muted" style={{ marginTop: 0 }}>
             {backup ? "Vnesi eno od rezervnih kod (oblika XXXX-XXXX). Vsako lahko uporabiš le enkrat." : "Vnesi 6-mestno kodo iz aplikacije za overjanje (npr. Aegis ali Google Authenticator)."}
@@ -175,6 +171,7 @@ function CodeStep() {
           </div>
         </form>
       </section>
+      </div>
     </div>
   );
 }

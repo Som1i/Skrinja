@@ -22,6 +22,7 @@ import {
   TrendingUp,
   Bell,
   ScanLine,
+  X,
 } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { collectNew, showBrowserNotification } from "@/lib/notifications";
@@ -142,6 +143,7 @@ function Shell() {
   const [moreOpen, setMoreOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
   const [txFilter, setTxFilter] = useState<{ ids: string[]; label: string } | null>(null);
 
   // Obvestila (FZ-32): ob vsaki spremembi podatkov preveri, ali je nastal nov dogodek.
@@ -167,6 +169,13 @@ function Shell() {
   }, []);
 
   useEffect(() => {
+    if (!aiOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !document.querySelector(".overlay") && setAiOpen(false);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [aiOpen]);
+
+  useEffect(() => {
     if (theme !== "system") return;
     const mq = matchMedia("(prefers-color-scheme: light)");
     const on = () => applyTheme("system");
@@ -177,6 +186,7 @@ function Shell() {
   const go = useCallback((v: ViewId) => {
     setView(v);
     setMoreOpen(false);
+    setAiOpen(false);
     if (location.hash !== `#${v}`) history.pushState(null, "", `#${v}`);
     window.scrollTo({ top: 0 });
   }, []);
@@ -219,96 +229,79 @@ function Shell() {
     setTheme,
   };
 
-  const sections = Array.from(new Set(VIEWS.map((v) => v.section)));
+  const MAIN: ViewId[] = ["pregled", "proracun", "transakcije", "za-pregled", "porocila", "racuni"];
+  const inMore = !MAIN.includes(view);
 
   return (
     <UICtx.Provider value={ui}>
       <div className="app">
-        <aside className="sidebar" aria-label="Glavna navigacija">
-          <div className="brand">
-            <div className="brand-mark">
-              <Logo size={21} />
-            </div>
-            <div>
-              <div className="brand-name">Skrinja</div>
-              <div className="brand-sub">Osebni proračun</div>
-            </div>
-          </div>
-          <button className="btn primary block" onClick={() => openTx()} style={{ marginBottom: 6 }}>
-            <Plus size={17} /> Nova transakcija
-          </button>
-          {sections.map((s) => (
-            <nav key={s} aria-label={s}>
-              <div className="nav-label">{s}</div>
-              {VIEWS.filter((v) => v.section === s).map((v) => (
-                <button key={v.id} className="nav-item" aria-current={view === v.id ? "page" : undefined} onClick={() => go(v.id)}>
-                  <v.icon size={18} />
-                  {v.label}
-                  {v.id === "za-pregled" && reviewCount > 0 && <span className="nav-count">{reviewCount}</span>}
-                  {v.id === "banke" && expiring > 0 && <span className="nav-count warn">!</span>}
-                </button>
-              ))}
-            </nav>
-          ))}
-          <div className="sidebar-foot">
-            <ThemeSwitch theme={theme} setTheme={setTheme} />
-            <div className="user-chip">
-              <div className="avatar">{initials(state.user.name)}</div>
-              <div className="grow">
-                <div style={{ fontWeight: 500, fontSize: 13.5 }}>{state.user.name}</div>
-                <div className="muted small">@{state.user.username}</div>
-              </div>
-              <button className="btn ghost icon sm" onClick={logout} aria-label="Odjava" title="Odjava">
-                <LogOut size={16} />
-              </button>
-            </div>
-          </div>
-        </aside>
-
-        <div className="main">
-          <header className="topbar">
-            <div className="brand-mark mobile-only" style={{ width: 32, height: 32, borderRadius: 10 }}>
-              <Logo size={18} />
-            </div>
-            <h1>{current.label}</h1>
-            <div className="spacer" />
-            <button className="btn icon sm" onClick={() => setScanOpen(true)} aria-label="Skeniraj račun" title="Skeniraj račun">
-              <ScanLine size={16} />
+        <header className="topbar">
+          <div className="tb-left">
+            <button className="brand" onClick={() => go("pregled")} aria-label="Skrinja – pregled">
+              <span className="brand-mark"><Logo size={28} /></span>
+              <span className="brand-name">Skrinja</span>
             </button>
-            <button className="btn icon sm bell" onClick={() => setBellOpen(true)} aria-label={`Obvestila${unread ? ` (${unread} neprebranih)` : ""}`} title="Obvestila">
-              <Bell size={16} />
+          </div>
+          <nav className="pillnav" aria-label="Glavna navigacija">
+            {MAIN.map((id) => {
+              const v = VIEWS.find((x) => x.id === id)!;
+              return (
+                <button key={id} aria-current={view === id ? "page" : undefined} onClick={() => go(id)} title={v.label}>
+                  <v.icon size={16} />
+                  <span className="lbl">{v.label}</span>
+                  {id === "za-pregled" && reviewCount > 0 && <span className="count">{reviewCount}</span>}
+                </button>
+              );
+            })}
+            <button aria-current={inMore ? "page" : undefined} onClick={() => setMoreOpen(true)} title="Več">
+              <Menu size={16} />
+              <span className="lbl">{inMore ? current.label : "Več"}</span>
+              {expiring > 0 && <span className="warn-dot" aria-label="Soglasje za banko poteka" />}
+            </button>
+          </nav>
+          <div className="tb-right">
+            <button className="circle-btn primary desktop-only" onClick={() => openTx()} aria-label="Nova transakcija" title="Nova transakcija">
+              <Plus />
+            </button>
+            <button className="circle-btn desktop-only" onClick={() => setScanOpen(true)} aria-label="Skeniraj račun" title="Skeniraj račun">
+              <ScanLine />
+            </button>
+            <button className="circle-btn" onClick={() => setBellOpen(true)} aria-label={`Obvestila${unread ? ` (${unread} neprebranih)` : ""}`} title="Obvestila">
+              <Bell />
               {unread > 0 && <span className="bell-dot">{unread > 9 ? "9+" : unread}</span>}
             </button>
-            <button className="btn sm" onClick={() => openSync()} title="Sinhroniziraj z bankami">
-              <RefreshCw size={15} />
-              <span className="desktop-only">Sinhroniziraj</span>
+            <button className="circle-btn desktop-only" onClick={() => openSync()} aria-label="Sinhroniziraj z bankami" title="Sinhroniziraj z bankami">
+              <RefreshCw />
             </button>
             <div className="theme-toggle" role="group" aria-label="Tema prikaza">
-              <button aria-pressed={!resolvedDark} onClick={() => setTheme("light")} title="Svetla tema">
-                <Sun size={15} /> <span className="desktop-only">Svetla</span>
+              <button aria-pressed={!resolvedDark} onClick={() => setTheme("light")} aria-label="Svetla tema" title="Svetla tema">
+                <Sun />
               </button>
-              <button aria-pressed={resolvedDark} onClick={() => setTheme("dark")} title="Temna tema">
-                <Moon size={15} /> <span className="desktop-only">Temna</span>
+              <button aria-pressed={resolvedDark} onClick={() => setTheme("dark")} aria-label="Temna tema" title="Temna tema">
+                <Moon />
               </button>
             </div>
-          </header>
+            <button className="avatar" onClick={() => setMoreOpen(true)} aria-label={`${state.user.name} – meni`} title={state.user.name}>
+              {initials(state.user.name)}
+            </button>
+          </div>
+        </header>
 
-          <main className="content" id="vsebina">
-            {view === "pregled" && <DashboardView />}
-            {view === "proracun" && <BudgetView />}
-            {view === "transakcije" && <TransactionsView />}
-            {view === "za-pregled" && <ReviewView />}
-            {view === "racuni" && <AccountsView />}
-            {view === "banke" && <BanksView />}
-            {view === "uvoz" && <ImportView />}
-            {view === "pravila" && <RulesView />}
-            {view === "porocila" && <ReportsView />}
-            {view === "pomocnik" && <AssistantView />}
-            {view === "narocnine" && <SubscriptionsView />}
-            {view === "napoved" && <ForecastView />}
-            {view === "nastavitve" && <SettingsView />}
-          </main>
-        </div>
+        <main className="content" id="vsebina">
+          {view === "pregled" && <DashboardView />}
+          {view === "proracun" && <BudgetView />}
+          {view === "transakcije" && <TransactionsView />}
+          {view === "za-pregled" && <ReviewView />}
+          {view === "racuni" && <AccountsView />}
+          {view === "banke" && <BanksView />}
+          {view === "uvoz" && <ImportView />}
+          {view === "pravila" && <RulesView />}
+          {view === "porocila" && <ReportsView />}
+          {view === "pomocnik" && <AssistantView />}
+          {view === "narocnine" && <SubscriptionsView />}
+          {view === "napoved" && <ForecastView />}
+          {view === "nastavitve" && <SettingsView />}
+        </main>
 
         <nav className="bottom-nav" aria-label="Mobilna navigacija">
           <button aria-current={view === "pregled" ? "page" : undefined} onClick={() => go("pregled")}>
@@ -321,7 +314,7 @@ function Shell() {
           </button>
           <button onClick={() => openTx()} aria-label="Nova transakcija">
             <span className="fab">
-              <Plus size={24} />
+              <Plus size={22} />
             </span>
           </button>
           <button aria-current={view === "za-pregled" ? "page" : undefined} onClick={() => go("za-pregled")}>
@@ -336,12 +329,48 @@ function Shell() {
         </nav>
       </div>
 
+      {view !== "pomocnik" && (
+        <>
+          {aiOpen && (
+            <section className="ai-panel" aria-label="AI pomočnik">
+              <div className="ai-panel-head">
+                <span className="assistant-avatar"><Bot size={16} /></span>
+                <strong className="grow" style={{ fontWeight: 500 }}>AI pomočnik</strong>
+                <button className="btn ghost sm" onClick={() => go("pomocnik")}>Zgodovina</button>
+                <button className="btn ghost icon sm" onClick={() => setAiOpen(false)} aria-label="Zapri AI pomočnika">
+                  <X size={16} />
+                </button>
+              </div>
+              <AssistantView compact />
+            </section>
+          )}
+          <button className="ai-fab" onClick={() => setAiOpen((o) => !o)} aria-expanded={aiOpen} aria-label="AI pomočnik">
+            <span className="ai-dot"><Bot size={18} /></span>
+            <span className="ai-label">Vprašaj AI</span>
+          </button>
+        </>
+      )}
+
       {moreOpen && (
         <Modal title="Meni" onClose={() => setMoreOpen(false)}>
           <div className="stack" style={{ gap: 4 }}>
+            <div className="row" style={{ gap: 12, padding: "4px 12px 12px" }}>
+              <div className="avatar" aria-hidden="true">{initials(state.user.name)}</div>
+              <div className="grow">
+                <div>{state.user.name}</div>
+                <div className="muted small">@{state.user.username}</div>
+              </div>
+            </div>
+            <button className="nav-item mobile-only" onClick={() => { setMoreOpen(false); setScanOpen(true); }}>
+              <ScanLine size={18} /> Skeniraj račun
+            </button>
+            <button className="nav-item mobile-only" onClick={() => { setMoreOpen(false); openSync(); }}>
+              <RefreshCw size={18} /> Sinhroniziraj z bankami
+            </button>
             {VIEWS.filter((v) => !["pregled", "proracun", "za-pregled"].includes(v.id)).map((v) => (
               <button key={v.id} className="nav-item" aria-current={view === v.id ? "page" : undefined} onClick={() => go(v.id)}>
                 <v.icon size={18} /> {v.label}
+                {v.id === "banke" && expiring > 0 && <span className="warn-dot" style={{ position: "static", marginLeft: "auto" }} />}
               </button>
             ))}
             <div className="divider" />
@@ -375,7 +404,7 @@ function Shell() {
 export function ThemeSwitch({ theme, setTheme }: { theme: Theme; setTheme: (t: Theme) => void }) {
   return (
     <div className="seg" role="group" aria-label="Tema">
-      <button aria-pressed={theme === "dark"} onClick={() => setTheme("dark")} title="Temna">
+      <button aria-pressed={theme === "dark"} onClick={() => setTheme("dark")} title="Temna tema">
         <Moon size={14} /> Temna
       </button>
       <button aria-pressed={theme === "light"} onClick={() => setTheme("light")} title="Svetla">

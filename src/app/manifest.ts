@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Osebni proračun po metodi ničelnega proračuna.",
     start_url: "/",
     display: "standalone",
-    background_color: "#08060e",
-    theme_color: "#08060e",
+    background_color: "#050507",
+    theme_color: "#050507",
     lang: "sl",
     icons: [
       { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },

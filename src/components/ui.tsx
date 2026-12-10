@@ -6,15 +6,14 @@ import { money } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import { INCOME, type State } from "@/lib/types";
 
+/** Znak Skrinje: polna skrinja z zaobljenim pokrovom, režo in ključavnico. */
 export function Logo({ size = 20 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
-      <g fill="none" stroke="currentColor" strokeWidth="5" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M10 27c0-8 5-13 22-13s22 5 22 13" />
-        <rect x="10" y="27" width="44" height="25" rx="5" />
-        <path d="M10 36h44" />
-        <rect x="27" y="31" width="10" height="10" rx="2.5" fill="currentColor" />
-      </g>
+      <path fill="currentColor" d="M6 30c0-13 9-21 26-21s26 8 26 21v15c0 6-4 10-10 10H16C10 55 6 51 6 45z" />
+      <rect x="6" y="28" width="52" height="5" fill="var(--logo-cut, #050507)" />
+      <rect x="26" y="24" width="12" height="15" rx="4" fill="var(--logo-cut, #050507)" />
+      <rect x="30" y="29" width="4" height="6" rx="2" fill="currentColor" />
     </svg>
   );
 }

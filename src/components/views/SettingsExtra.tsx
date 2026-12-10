@@ -58,7 +58,7 @@ export function AiSettings() {
   );
 }
 
-const TYPES: NotificationType[] = ["prekoracitev", "soglasje", "velika", "narocnina"];
+const TYPES: NotificationType[] = ["prekoracitev", "velika", "narocnina"];
 
 export function NotificationSettingsCard() {
   const { state, update, notify } = useStore();
@@ -89,7 +89,7 @@ export function NotificationSettingsCard() {
       <div className="row between wrap">
         <div>
           <div style={{ fontWeight: 500 }}>Pošiljaj obvestila</div>
-          <div className="small muted">Ob prekoračitvi kategorije, izteku soglasja banke, veliki transakciji in podražitvi naročnine.</div>
+          <div className="small muted">Ob prekoračitvi kategorije, veliki transakciji in podražitvi naročnine.</div>
         </div>
         <Switch checked={ns.enabled} onChange={(v) => set((n) => { n.enabled = v; })} label="Pošiljaj obvestila" />
       </div>

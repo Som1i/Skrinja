@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowLeftRight, Banknote, CreditCard, Landmark, PiggyBank, Plus, RefreshCw } from "lucide-react";
+import { ArrowLeftRight, Banknote, CreditCard, Landmark, PiggyBank, Plus } from "lucide-react";
 import { useState } from "react";
 import { addAccount } from "@/lib/actions";
 import { accountBalance, totalBalance } from "@/lib/budget";
-import { dateTime, money, parseAmount, plural, today, txWord } from "@/lib/format";
+import { money, parseAmount, plural, today, txWord } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import type { AccountType } from "@/lib/types";
 import { useUI } from "../App";
@@ -19,7 +19,7 @@ export const ACCOUNT_TYPES: Record<AccountType, { label: string; icon: React.Com
 
 export default function AccountsView() {
   const { state } = useStore();
-  const { openTx, go } = useUI();
+  const { openTx } = useUI();
   const [addOpen, setAddOpen] = useState(false);
   const total = totalBalance(state);
 
@@ -47,7 +47,6 @@ export default function AccountsView() {
         {state.accounts.map((a) => {
           const T = ACCOUNT_TYPES[a.type];
           const bal = accountBalance(state, a.id);
-          const conn = state.connections.find((c) => c.id === a.connectionId);
           const count = state.transactions.filter((t) => t.accountId === a.id).length;
           return (
             <section key={a.id} className="card card-pad">
@@ -57,20 +56,13 @@ export default function AccountsView() {
                   <div style={{ fontWeight: 500, fontSize: 15 }}>{a.name}</div>
                   <div className="small muted">{T.label}{a.iban ? ` · ${a.iban}` : ""}</div>
                 </div>
-                {conn ? (
-                  <span className={`badge ${conn.status === "aktivna" ? "pos" : "warn"}`}><RefreshCw size={11} /> {conn.bank}</span>
-                ) : (
-                  <span className="badge">Ročno</span>
-                )}
               </div>
               <div className={`num ${bal < 0 ? "neg" : ""}`} style={{ fontSize: 26, margin: "16px 0 4px" }}><Figure cents={bal} /></div>
               <div className="small muted">
                 Začetno stanje {money(a.startBalance)} · {count} {txWord(count)}
-                {conn?.lastSync ? ` · sinhronizirano ${dateTime(conn.lastSync)}` : ""}
               </div>
               <div className="row wrap" style={{ marginTop: 14 }}>
                 <button className="btn sm" onClick={() => openTx(null, { accountId: a.id })}><Plus size={14} /> Transakcija</button>
-                {conn && <button className="btn sm ghost" onClick={() => go("banke")}>Povezava</button>}
               </div>
             </section>
           );
@@ -84,7 +76,6 @@ export default function AccountsView() {
 
 function AddAccount({ onClose }: { onClose: () => void }) {
   const { update, notify } = useStore();
-  const { go } = useUI();
   const [name, setName] = useState("");
   const [type, setType] = useState<AccountType>("tekoci");
   const [start, setStart] = useState("");
@@ -97,7 +88,7 @@ function AddAccount({ onClose }: { onClose: () => void }) {
     if (!name.trim()) return setError("Vpiši ime računa.");
     if (cents === null) return setError("Neveljavno začetno stanje.");
     update((d) => {
-      addAccount(d, { name: name.trim(), type, startBalance: type === "kartica" ? -Math.abs(cents) : cents, startDate: today(), source: "rocno", iban: iban.trim() || undefined });
+      addAccount(d, { name: name.trim(), type, startBalance: type === "kartica" ? -Math.abs(cents) : cents, startDate: today(), iban: iban.trim() || undefined });
     });
     notify(`Račun »${name.trim()}« je dodan. Začetno stanje je prišteto k »Še za razporeditev«.`);
     onClose();
@@ -138,7 +129,7 @@ function AddAccount({ onClose }: { onClose: () => void }) {
             <input id="acc-iban" className="input" placeholder="SI56 …" value={iban} onChange={(e) => setIban(e.target.value)} />
           </div>
           <div className="field full">
-            <span className="hint">Valuta: EUR. Račun pri banki lahko povežeš tudi samodejno – <button type="button" className="btn ghost sm" style={{ height: 22, padding: "0 4px" }} onClick={() => { onClose(); go("banke"); }}>poveži banko</button>.</span>
+            <span className="hint">Valuta: EUR. Transakcije vneseš ročno ali uvoziš izpisek CSV iz spletne banke.</span>
           </div>
         </div>
         {error && <div className="error-text" role="alert">{error}</div>}

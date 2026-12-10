@@ -11,7 +11,6 @@ import {
   Menu,
   Moon,
   Plus,
-  RefreshCw,
   Settings,
   Sparkles,
   Sun,
@@ -26,20 +25,17 @@ import {
 } from "lucide-react";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { collectNew, showBrowserNotification } from "@/lib/notifications";
-import { consentDaysLeft } from "@/lib/bank";
 import { StoreProvider, useStore } from "@/lib/store";
 import type { Transaction } from "@/lib/types";
 import LoginView from "./LoginView";
 import NotificationsModal from "./NotificationsModal";
 import ReceiptScan from "./ReceiptScan";
-import SyncModal from "./SyncModal";
 import TransactionForm from "./TransactionForm";
 import { Logo, Modal, Toasts, initials } from "./ui";
 import AccountsView from "./views/AccountsView";
 import AssistantView from "./views/AssistantView";
 import ForecastView from "./views/ForecastView";
 import SubscriptionsView from "./views/SubscriptionsView";
-import BanksView from "./views/BanksView";
 import BudgetView from "./views/BudgetView";
 import DashboardView from "./views/DashboardView";
 import ImportView from "./views/ImportView";
@@ -55,7 +51,6 @@ export type ViewId =
   | "transakcije"
   | "za-pregled"
   | "racuni"
-  | "banke"
   | "uvoz"
   | "pravila"
   | "porocila"
@@ -74,7 +69,6 @@ const VIEWS: { id: ViewId; label: string; icon: React.ComponentType<{ size?: num
   { id: "narocnine", label: "Naročnine", icon: Repeat, section: "Pametno" },
   { id: "napoved", label: "Napoved stanja", icon: TrendingUp, section: "Pametno" },
   { id: "racuni", label: "Računi", icon: Landmark, section: "Denar" },
-  { id: "banke", label: "Bančne povezave", icon: RefreshCw, section: "Denar" },
   { id: "uvoz", label: "Uvoz CSV", icon: FileUp, section: "Denar" },
   { id: "pravila", label: "Pravila", icon: WandSparkles, section: "Denar" },
   { id: "nastavitve", label: "Nastavitve", icon: Settings, section: "Sistem" },
@@ -86,7 +80,6 @@ interface UI {
   view: ViewId;
   go: (v: ViewId) => void;
   openTx: (tx?: Transaction | null, preset?: Partial<Transaction>) => void;
-  openSync: (connectionId?: string) => void;
   openScan: () => void;
   /** Prikaže izbrane transakcije (npr. upoštevane v odgovoru AI pomočnika). */
   showTransactions: (ids: string[], label: string) => void;
@@ -139,7 +132,6 @@ function Shell() {
   const [view, setView] = useState<ViewId>(readView);
   const [theme, setThemeState] = useState<Theme>(readTheme);
   const [txModal, setTxModal] = useState<{ tx: Transaction | null; preset?: Partial<Transaction> } | null>(null);
-  const [sync, setSync] = useState<{ connectionId?: string } | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const [scanOpen, setScanOpen] = useState(false);
   const [bellOpen, setBellOpen] = useState(false);
@@ -157,7 +149,7 @@ function Shell() {
     });
     fresh.forEach(showBrowserNotification);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.transactions, state.connections, state.assignments, state.notificationSettings, state.subscriptionDecisions]);
+  }, [state.transactions, state.assignments, state.notificationSettings, state.subscriptionDecisions]);
 
   useEffect(() => {
     const onHash = () => {
@@ -200,10 +192,8 @@ function Shell() {
   }, []);
 
   const openTx = useCallback((tx?: Transaction | null, preset?: Partial<Transaction>) => setTxModal({ tx: tx ?? null, preset }), []);
-  const openSync = useCallback((connectionId?: string) => setSync({ connectionId }), []);
 
   const reviewCount = state.transactions.filter((t) => t.status === "nova").length;
-  const expiring = state.connections.filter((c) => consentDaysLeft(c) <= 7).length;
   const resolvedDark = theme === "dark" || (theme === "system" && typeof document !== "undefined" && document.documentElement.dataset.theme === "dark");
   const current = VIEWS.find((v) => v.id === view)!;
 
@@ -220,7 +210,6 @@ function Shell() {
     view,
     go,
     openTx,
-    openSync,
     openScan: () => setScanOpen(true),
     showTransactions,
     txFilter,
@@ -256,7 +245,6 @@ function Shell() {
             <button aria-current={inMore ? "page" : undefined} onClick={() => setMoreOpen(true)} title="Več">
               <Menu size={16} />
               <span className="lbl">{inMore ? current.label : "Več"}</span>
-              {expiring > 0 && <span className="warn-dot" aria-label="Soglasje za banko poteka" />}
             </button>
           </nav>
           <div className="tb-right">
@@ -269,9 +257,6 @@ function Shell() {
             <button className="circle-btn" onClick={() => setBellOpen(true)} aria-label={`Obvestila${unread ? ` (${unread} neprebranih)` : ""}`} title="Obvestila">
               <Bell />
               {unread > 0 && <span className="bell-dot">{unread > 9 ? "9+" : unread}</span>}
-            </button>
-            <button className="circle-btn desktop-only" onClick={() => openSync()} aria-label="Sinhroniziraj z bankami" title="Sinhroniziraj z bankami">
-              <RefreshCw />
             </button>
             <div className="theme-toggle" role="group" aria-label="Tema prikaza">
               <button aria-pressed={!resolvedDark} onClick={() => setTheme("light")} aria-label="Svetla tema" title="Svetla tema">
@@ -293,7 +278,6 @@ function Shell() {
           {view === "transakcije" && <TransactionsView />}
           {view === "za-pregled" && <ReviewView />}
           {view === "racuni" && <AccountsView />}
-          {view === "banke" && <BanksView />}
           {view === "uvoz" && <ImportView />}
           {view === "pravila" && <RulesView />}
           {view === "porocila" && <ReportsView />}
@@ -364,13 +348,9 @@ function Shell() {
             <button className="nav-item mobile-only" onClick={() => { setMoreOpen(false); setScanOpen(true); }}>
               <ScanLine size={18} /> Skeniraj račun
             </button>
-            <button className="nav-item mobile-only" onClick={() => { setMoreOpen(false); openSync(); }}>
-              <RefreshCw size={18} /> Sinhroniziraj z bankami
-            </button>
             {VIEWS.filter((v) => !["pregled", "proracun", "za-pregled"].includes(v.id)).map((v) => (
               <button key={v.id} className="nav-item" aria-current={view === v.id ? "page" : undefined} onClick={() => go(v.id)}>
                 <v.icon size={18} /> {v.label}
-                {v.id === "banke" && expiring > 0 && <span className="warn-dot" style={{ position: "static", marginLeft: "auto" }} />}
               </button>
             ))}
             <div className="divider" />
@@ -396,7 +376,6 @@ function Shell() {
         />
       )}
       {bellOpen && <NotificationsModal onClose={() => setBellOpen(false)} />}
-      {sync && <SyncModal connectionId={sync.connectionId} onClose={() => setSync(null)} />}
     </UICtx.Provider>
   );
 }

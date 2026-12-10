@@ -1,16 +1,14 @@
-// Obvestila (FZ-32): prekoračena kategorija, iztek soglasja banke, velika transakcija
+// Obvestila (FZ-32): prekoračena kategorija, velika transakcija
 // in povišanje naročnine. Kanal: Web Push (v prototipu Notification API brskalnika)
 // ali lasten strežnik ntfy (v prototipu simulirano – zahteva se ne pošlje).
 
-import { consentDaysLeft } from "./bank";
 import { computeMonth } from "./budget";
-import { currentMonth, dayWord, money, uid } from "./format";
+import { currentMonth, money, uid } from "./format";
 import { detectSubscriptions } from "./recurring";
 import type { NotificationType, SentNotification, State } from "./types";
 
 export const TYPE_LABEL: Record<NotificationType, string> = {
   prekoracitev: "Prekoračena kategorija",
-  soglasje: "Iztek soglasja banke",
   velika: "Nenavadno velika transakcija",
   narocnina: "Povišanje naročnine",
 };
@@ -36,18 +34,6 @@ export function candidates(state: State): Candidate[] {
         title: `Kategorija »${c.name}« je prekoračena`,
         body: `Prekoračitev ${money(-av)}. Prenesi denar iz druge kategorije.`,
         privateBody: "Odpri Skrinjo in preveri proračun.",
-      });
-    }
-  }
-  for (const c of state.connections) {
-    const d = consentDaysLeft(c);
-    if (d <= 7) {
-      out.push({
-        key: `sogl:${c.id}:${c.consentUntil}`,
-        type: "soglasje",
-        title: `Soglasje za ${c.bank} ${d < 0 ? "je poteklo" : `poteče čez ${d} ${dayWord(d)}`}`,
-        body: "Obnovi ga na strani Bančne povezave (do 3 kliki).",
-        privateBody: "Obnovi ga na strani Bančne povezave.",
       });
     }
   }

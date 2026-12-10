@@ -199,22 +199,6 @@ export function initials(name: string): string {
   return ((parts[0]?.[0] ?? "?") + (parts[1]?.[0] ?? "")).toUpperCase();
 }
 
-const BANK_COLORS: Record<string, string> = {
-  "OTP banka": "#3f7a4a",
-  NLB: "#2b4a7e",
-  "Delavska hranilnica": "#8a5a1e",
-  "Intesa Sanpaolo": "#2b6b66",
-};
-
-export function BankBadge({ bank }: { bank: string }) {
-  const short = bank === "OTP banka" ? "OTP" : bank === "Delavska hranilnica" ? "DH" : bank === "Intesa Sanpaolo" ? "IS" : bank;
-  return (
-    <span className="bank-logo" style={{ background: BANK_COLORS[bank] ?? "var(--surface-3)" }} aria-hidden="true">
-      {short}
-    </span>
-  );
-}
-
 export function download(filename: string, content: string, type = "text/plain") {
   const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);

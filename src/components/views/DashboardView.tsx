@@ -1,11 +1,10 @@
 "use client";
 
-import { AlertTriangle, ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, ArrowUpRight, Bot, Plus, RefreshCw, Repeat, ScanLine, X } from "lucide-react";
+import { AlertTriangle, ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, ArrowUpRight, Bot, FileUp, Plus, Repeat, ScanLine, X } from "lucide-react";
 import { useState } from "react";
-import { consentDaysLeft } from "@/lib/bank";
 import { monthlySummary } from "@/lib/ai/summary";
 import { accountBalance, computeMonth, goalInfo, monthlyFlows, spendingByCategory, totalBalance } from "@/lib/budget";
-import { addMonths, currentMonth, date, dayWord, money, monthLabel, monthOf, monthShort, plural, today } from "@/lib/format";
+import { addMonths, currentMonth, date, money, monthLabel, monthOf, monthShort, plural, today } from "@/lib/format";
 import { useStore } from "@/lib/store";
 import { INCOME } from "@/lib/types";
 import { useUI } from "../App";
@@ -47,13 +46,12 @@ function Delta({ cur, prev, invert }: { cur: number; prev: number; invert?: bool
 
 export default function DashboardView() {
   const { state } = useStore();
-  const { go, openTx, openSync, openScan } = useUI();
+  const { go, openTx, openScan } = useUI();
   const month = currentMonth();
   const prevMonth = addMonths(month, -1);
   const summary = state.settings.monthlySummary && state.settings.aiEnabled ? monthlySummary(state, prevMonth) : null;
   const b = computeMonth(state, month);
   const bPrev = computeMonth(state, prevMonth);
-  const expiring = state.connections.filter((c) => consentDaysLeft(c) <= 7);
   const spent = spendingByCategory(state, month, month);
   const spentTotal = -Array.from(spent.values()).reduce((s, v) => s + v, 0);
   const spentPrev = -Array.from(spendingByCategory(state, prevMonth, prevMonth).values()).reduce((s, v) => s + v, 0);
@@ -64,7 +62,6 @@ export default function DashboardView() {
   const savingsTotal = savings.reduce((s, a) => s + accountBalance(state, a.id), 0);
   const accounts = state.accounts.map((a) => ({ a, bal: accountBalance(state, a.id) })).sort((x, y) => y.bal - x.bal);
   const mainAcc = accounts.find((x) => x.a.type !== "prihranki") ?? accounts[0];
-  const mainConn = mainAcc && state.connections.find((c) => c.id === mainAcc.a.connectionId);
 
   // Top poraba: tri največje kategorije in »ostalo«.
   const gaugeParts = ranked.slice(0, 3).map(([id, v]) => ({ name: categoryName(state, id), v: -v }));
@@ -128,20 +125,6 @@ export default function DashboardView() {
 
   return (
     <div className="stack" style={{ gap: 12 }}>
-      {expiring.map((c) => {
-        const d = consentDaysLeft(c);
-        return (
-          <div key={c.id} className="banner warn" role="alert">
-            <AlertTriangle size={18} />
-            <div className="grow small">
-              <strong>Soglasje za {c.bank} {d < 0 ? "je poteklo" : `poteče čez ${d} ${dayWord(d)}`}</strong> ({date(c.consentUntil)}).
-              Obnovi ga, da se transakcije še naprej uvažajo samodejno.
-            </div>
-            <button className="btn sm" onClick={() => go("banke")}>Obnovi</button>
-          </div>
-        );
-      })}
-
       <div className="dash">
         {/* Levi stolpec */}
         <div className="col-stack">
@@ -207,7 +190,7 @@ export default function DashboardView() {
             <div className="quick">
               <button onClick={() => openTx()}><Plus /> Nova</button>
               <button onClick={openScan}><ScanLine /> Skeniraj</button>
-              <button onClick={() => openSync()}><RefreshCw /> Banke</button>
+              <button onClick={() => go("uvoz")}><FileUp /> Uvoz CSV</button>
               <button onClick={() => openTx(null, { payee: "", splits: [], transferId: "novo" })}><ArrowLeftRight /> Prenos</button>
             </div>
           </section>
@@ -347,14 +330,13 @@ export default function DashboardView() {
           {mainAcc && (
             <section className="bank-card" aria-label={`Račun ${mainAcc.a.name}`}>
               <div className="row between">
-                <span className="bc-bank">{mainConn?.bank ?? mainAcc.a.name}</span>
+                <span className="bc-bank">{mainAcc.a.name}</span>
                 <button className="round-btn" onClick={() => go("racuni")} aria-label="Odpri račune"><ArrowUpRight /></button>
               </div>
               <div>
                 <Figure cents={mainAcc.bal} />
                 <div className="row" style={{ gap: 6, marginTop: 12 }}>
                   {mainAcc.a.iban && <span className="tag num">•{mainAcc.a.iban.replace(/\s/g, "").slice(-4)}</span>}
-                  <span className="tag">{mainAcc.a.name}</span>
                   <span className="tag">{state.accounts.length} {plural(state.accounts.length, "račun", "računa", "računi", "računov")}</span>
                 </div>
               </div>
@@ -413,12 +395,12 @@ export default function DashboardView() {
                 <strong>Transakcije</strong>
                 <ol>
                   <li>Vnesi transakcijo ročno ali skeniraj račun iz trgovine.</li>
-                  <li>Uvozi izpisek CSV ali poveži banko (povezava je simulirana).</li>
+                  <li>Uvozi izpisek CSV iz spletne banke; ponoven uvoz ne podvoji transakcij.</li>
                   <li>V Za pregled potrdi nove transakcije; proračun se osveži.</li>
                 </ol>
                 <div className="row wrap">
                   <button className="btn sm primary" onClick={() => openTx()}><Plus size={14} /> Nova transakcija</button>
-                  <button className="btn sm" onClick={() => go("uvoz")}><RefreshCw size={14} /> Uvoz CSV</button>
+                  <button className="btn sm" onClick={() => go("uvoz")}><FileUp size={14} /> Uvoz CSV</button>
                 </div>
               </div>
             </div>

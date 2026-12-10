@@ -80,12 +80,6 @@ export async function decryptBackup(file: EncryptedBackup, password: string): Pr
   return dec.decode(plain);
 }
 
-/** Kratek prikaz "šifriranega žetona" za simulirano bančno povezavo. */
-export function fakeEncryptedToken(): string {
-  return "gcm:" + toB64(crypto.getRandomValues(new Uint8Array(24)));
-}
-
-/** Preprosta zgoščena vrednost niza za prepoznavo podvojenih vrstic CSV. */
 export function stableHash(s: string): string {
   let h1 = 0x811c9dc5;
   let h2 = 0x01000193;

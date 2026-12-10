@@ -56,7 +56,7 @@ export default function LoginView() {
           </div>
           <div className="auth-feat">
             <Landmark size={20} />
-            <span>OTP banka in NLB prek PSD2 ali uvoz CSV</span>
+            <span>Uvoz izpiskov CSV iz OTP banke, NLB in drugih bank</span>
           </div>
           <div className="auth-feat">
             <Server size={20} />

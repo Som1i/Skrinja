@@ -9,8 +9,6 @@ export interface Account {
   iban?: string;
   startBalance: number;
   startDate: string; // LLLL-MM-DD
-  source: "rocno" | "banka";
-  connectionId?: string;
 }
 
 export interface CategoryGroup {
@@ -39,7 +37,7 @@ export interface Split {
   amount: number;
 }
 
-export type TxSource = "rocno" | "csv" | "banka";
+export type TxSource = "rocno" | "csv";
 
 export interface Transaction {
   id: string;
@@ -51,7 +49,7 @@ export interface Transaction {
   splits: Split[]; // prazno pri prenosih
   status: "nova" | "potrjena";
   source: TxSource;
-  externalId?: string; // ID banke ali zgoščena vrstica CSV (za podvojitve)
+  externalId?: string; // zgoščena vrstica CSV (za podvojitve)
   transferId?: string; // ID povezane transakcije pri prenosu
   manualCategory?: boolean; // ročna izbira ima prednost pred pravili
   suggestedCategoryId?: string | null; // AI predlog, ko nobeno pravilo ne ustreza (FZ-28)
@@ -73,40 +71,6 @@ export interface Rule {
   op: RuleOp;
   value: string;
   categoryId: string;
-}
-
-export type BankName = "OTP banka" | "NLB" | "Delavska hranilnica" | "Intesa Sanpaolo";
-
-export interface BankConnection {
-  id: string;
-  bank: BankName;
-  status: "aktivna" | "potekla" | "napaka";
-  consentId: string;
-  consentUntil: string; // LLLL-MM-DD
-  lastSync?: string; // ISO čas
-  tokenEncrypted: string; // v prototipu le prikaz, da žeton obstaja
-}
-
-export interface SyncLogEntry {
-  id: string;
-  time: string; // ISO
-  connectionId: string;
-  bank: BankName;
-  result: "uspeh" | "napaka" | "opozorilo";
-  newCount: number;
-  skipped: number;
-  attempts: number;
-  message?: string;
-}
-
-/** Transakcija, ki "čaka" na strani simulirane banke. */
-export interface FeedTx {
-  bankTxId: string;
-  bankAccountKey: string; // id računa v aplikaciji
-  date: string;
-  amount: number;
-  payee: string;
-  memo: string;
 }
 
 export interface TotpConfig {
@@ -178,7 +142,7 @@ export interface ActionLogEntry {
 
 // ---------- Obvestila (FZ-32) ----------
 
-export type NotificationType = "prekoracitev" | "soglasje" | "velika" | "narocnina";
+export type NotificationType = "prekoracitev" | "velika" | "narocnina";
 
 export interface NotificationSettings {
   enabled: boolean;
@@ -209,11 +173,7 @@ export interface State {
   transactions: Transaction[];
   assignments: Record<string, Record<string, number>>; // mesec -> kategorija -> dodeljeno
   rules: Rule[];
-  connections: BankConnection[];
-  syncLog: SyncLogEntry[];
-  bankFeed: FeedTx[];
   settings: {
-    simulateOutage: boolean;
     aiEnabled: boolean; // profil »ai« (ADR-07)
     monthlySummary: boolean; // FZ-33
   };

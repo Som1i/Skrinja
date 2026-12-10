@@ -112,7 +112,6 @@ export default function SettingsView() {
         <div className="row"><Info size={18} className="muted" /><h3 style={{ margin: 0, fontSize: 15 }}>O aplikaciji</h3></div>
         <ul className="small" style={{ margin: 0, paddingLeft: 18, color: "var(--text-2)" }}>
           <li>Podatki so shranjeni v bazi Supabase (PostgreSQL). Pravila RLS zagotavljajo, da vsak uporabnik bere in spreminja le svoje podatke.</li>
-          <li>Povezava z bankami je simulirana (peskovnik ponudnika dostopa). Prava povezava poteka prek licenciranega ponudnika (PSD2).</li>
           <li>Zneski se računajo kot cela števila v centih, zato ni zaokrožitvenih napak.</li>
           <li>Prijavo upravlja Supabase Auth (geslo je shranjeno le zgoščeno). Koda TOTP je prava (RFC 6238) in deluje z aplikacijami za overjanje.</li>
           <li>AI pomočnik in predlogi kategorij so simulirani v brskalniku; v izdaji 1.1 jih poganja lokalni jezikovni model (Ollama). Zneske vedno izračunajo orodja aplikacije.</li>

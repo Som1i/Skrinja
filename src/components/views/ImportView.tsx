@@ -75,7 +75,7 @@ export default function ImportView() {
     <div className="stack" style={{ gap: 18 }}>
       <div className="page-head" style={{ marginBottom: 0 }}>
         <p style={{ margin: 0, maxWidth: 640 }}>
-          Uvozi izvoz prometa iz spletne banke, kadar neposredna povezava ni na voljo. Ponoven uvoz iste datoteke ne ustvari
+          Uvozi izvoz prometa iz spletne banke. Ponoven uvoz iste datoteke ne ustvari
           podvojenih transakcij.
         </p>
       </div>

@@ -1,10 +1,8 @@
 // Spremembe stanja. Vsaka funkcija prejme osnutek (kopijo) stanja in ga spremeni.
 
-import { fakeEncryptedToken } from "./crypto";
-import { addDays, today, uid } from "./format";
+import { today, uid } from "./format";
 import { matchCategory } from "./rules";
-import type { SyncResult } from "./bank";
-import type { Account, BankName, FeedTx, Rule, State, Transaction } from "./types";
+import type { Account, Rule, State, Transaction } from "./types";
 
 export function addTransfer(d: State, fromId: string, toId: string, amount: number, date: string, memo: string) {
   const from = d.accounts.find((a) => a.id === fromId)!;
@@ -96,89 +94,6 @@ export function reapplyRules(d: State): number {
     }
   }
   return n;
-}
-
-export function applySync(d: State, r: SyncResult) {
-  const conn = d.connections.find((c) => c.id === r.connectionId)!;
-  const now = new Date().toISOString();
-  if (r.ok) {
-    d.transactions.push(...r.newTxs);
-    const used = new Set(r.usedFeedIds);
-    d.bankFeed = d.bankFeed.filter((f) => !used.has(f.bankTxId));
-    conn.lastSync = now;
-    conn.status = "aktivna";
-  } else {
-    conn.status = r.consentExpired ? "potekla" : "napaka";
-  }
-  d.syncLog.unshift({
-    id: uid("s-"),
-    time: now,
-    connectionId: conn.id,
-    bank: conn.bank,
-    result: r.ok ? "uspeh" : r.consentExpired ? "opozorilo" : "napaka",
-    newCount: r.newTxs.length,
-    skipped: r.skipped,
-    attempts: r.attempts,
-    message: r.message,
-  });
-  // Dnevnik se samodejno briše po 90 dneh (FZ-24).
-  const cutoff = Date.now() - 90 * 86_400_000;
-  d.syncLog = d.syncLog.filter((e) => new Date(e.time).getTime() >= cutoff);
-}
-
-export function renewConsent(d: State, connectionId: string) {
-  const c = d.connections.find((x) => x.id === connectionId)!;
-  c.consentUntil = addDays(today(), 180);
-  c.consentId = uid("cns-");
-  c.tokenEncrypted = fakeEncryptedToken();
-  c.status = "aktivna";
-}
-
-export function connectBank(
-  d: State,
-  bank: BankName,
-  accountName: string,
-  iban: string,
-  feed: (accountId: string) => FeedTx[],
-): { connectionId: string; accountId: string } {
-  const connectionId = uid("bc-");
-  d.connections.push({
-    id: connectionId,
-    bank,
-    status: "aktivna",
-    consentId: uid("cns-"),
-    consentUntil: addDays(today(), 180),
-    tokenEncrypted: fakeEncryptedToken(),
-  });
-  const accountId = addAccount(d, {
-    name: accountName,
-    type: "tekoci",
-    iban,
-    startBalance: 0,
-    startDate: addDays(today(), -91),
-    source: "banka",
-    connectionId,
-  });
-  d.bankFeed.push(...feed(accountId));
-  return { connectionId, accountId };
-}
-
-/** Preklic povezave izbriše žetone; uporabnik izbere, ali obdrži transakcije (FZ-25). */
-export function revokeConnection(d: State, connectionId: string, keepTransactions: boolean) {
-  const accIds = d.accounts.filter((a) => a.connectionId === connectionId).map((a) => a.id);
-  d.connections = d.connections.filter((c) => c.id !== connectionId);
-  d.bankFeed = d.bankFeed.filter((f) => !accIds.includes(f.bankAccountKey));
-  if (keepTransactions) {
-    for (const a of d.accounts) {
-      if (a.connectionId === connectionId) {
-        a.source = "rocno";
-        delete a.connectionId;
-      }
-    }
-  } else {
-    d.transactions = d.transactions.filter((t) => !accIds.includes(t.accountId));
-    d.accounts = d.accounts.filter((a) => !accIds.includes(a.id));
-  }
 }
 
 // ---------- AI pomočnik: potrditev in razveljavitev predlaganih dejanj (FZ-27) ----------

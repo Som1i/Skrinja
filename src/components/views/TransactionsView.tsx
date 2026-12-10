@@ -9,7 +9,7 @@ import { INCOME, type Transaction } from "@/lib/types";
 import { useUI } from "../App";
 import { Empty, Money, categoryName, download } from "../ui";
 
-const SOURCE_LABEL = { rocno: "Ročno", csv: "CSV", banka: "Banka" } as const;
+const SOURCE_LABEL = { rocno: "Ročno", csv: "CSV" } as const;
 
 export default function TransactionsView() {
   const { state, notify } = useStore();

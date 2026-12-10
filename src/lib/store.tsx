@@ -1,11 +1,12 @@
 "use client";
 
-// Stanje aplikacije. Prijava poteka prek Supabase Auth, podatki vsakega uporabnika pa so
-// shranjeni v tabeli »budgets« (en zapis JSON na uporabnika, zaščiten s pravili RLS).
+// Stanje aplikacije. Prijava poteka prek Supabase Auth, podatki pa so v tabelah Supabase
+// (supabase/schema.sql), zaščitenih s pravili RLS. Shranjujejo se le spremenjene vrstice (lib/db.ts).
 
 import type { Session } from "@supabase/supabase-js";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { sha256 } from "./crypto";
+import { loadState, saveState, type Snapshot } from "./db";
 import { migrate } from "./migrate";
 import { createEmptyState } from "./seed";
 import { supabase, supabaseConfigured } from "./supabase";
@@ -65,25 +66,14 @@ const AUTH_MESSAGES: Record<string, string> = {
 };
 const authMessage = (m: string) => AUTH_MESSAGES[m] ?? (/rate limit/i.test(m) ? "Preveč poskusov. Poskusi znova čez nekaj minut." : m);
 
-/** Naloži podatke uporabnika ali ustvari prazen zapis ob prvi prijavi. */
-async function loadState(session: Session): Promise<State> {
-  const { data, error } = await supabase.from("budgets").select("data").eq("user_id", session.user.id).maybeSingle();
-  if (error) throw error;
-  if (data?.data) return migrate(data.data as State);
-  const name = (session.user.user_metadata?.name as string | undefined) ?? session.user.email?.split("@")[0] ?? "";
-  const fresh = createEmptyState(name, session.user.email ?? "");
-  const ins = await supabase.from("budgets").insert({ user_id: session.user.id, data: fresh });
-  if (ins.error) throw ins.error;
-  return fresh;
-}
-
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<State | null>(null);
   const [auth, setAuth] = useState<AuthState>({ loggedIn: false });
   const [booting, setBooting] = useState(supabaseConfigured);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const userId = useRef<string | null>(null);
-  const loadedRef = useRef(false); // ne shranjuj takoj po nalaganju
+  const snapshot = useRef<Snapshot>(new Map());
+  const saving = useRef<Promise<void>>(Promise.resolve());
 
   const notify = useCallback((message: string, kind: Toast["kind"] = "ok") => {
     const id = ++toastSeq;
@@ -94,9 +84,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   /** Po uspešnem geslu: naloži podatke in po potrebi zahtevaj 2FA. */
   const enter = useCallback(async (session: Session): Promise<LoginResult> => {
-    const s = await loadState(session);
+    const name = (session.user.user_metadata?.name as string | undefined) ?? session.user.email?.split("@")[0] ?? "";
+    const { state: s, snapshot: snap } = await loadState(session.user.id, session.user.email ?? "", name);
     userId.current = session.user.id;
-    loadedRef.current = false;
+    snapshot.current = snap;
     setState(s);
     if (s.user.totp && sessionStorage.getItem(TWO_FA_KEY) !== session.user.id) {
       setAuth({ loggedIn: false, pending2fa: true });
@@ -131,17 +122,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [enter, notify]);
 
-  // Shranjevanje v Supabase z zamikom, da ne pošiljamo vsakega pritiska tipke.
+  // Shranjevanje v Supabase z zamikom; shranjevanja tečejo eno za drugim, posnetek pove, kaj je že v bazi.
   useEffect(() => {
     if (!state || !userId.current) return;
-    if (!loadedRef.current) {
-      loadedRef.current = true;
-      return;
-    }
     const id = userId.current;
-    const t = setTimeout(async () => {
-      const { error } = await supabase.from("budgets").upsert({ user_id: id, data: state, updated_at: new Date().toISOString() });
-      if (error) notify("Spremembe niso shranjene. Preveri povezavo.", "napaka");
+    const t = setTimeout(() => {
+      saving.current = saving.current
+        .then(() => saveState(state, id, snapshot.current))
+        .catch(() => notify("Spremembe niso shranjene. Preveri povezavo.", "napaka"));
     }, SAVE_DELAY);
     return () => clearTimeout(t);
   }, [state, notify]);

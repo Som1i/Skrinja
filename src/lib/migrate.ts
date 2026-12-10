@@ -7,7 +7,7 @@ export const DEFAULT_NOTIFICATIONS: NotificationSettings = {
   enabled: true,
   channel: "webpush",
   ntfyUrl: "https://ntfy.doma.lan/skrinja",
-  types: { prekoracitev: true, soglasje: true, velika: true, narocnina: true },
+  types: { prekoracitev: true, velika: true, narocnina: true },
   privateMode: false,
   largeThreshold: 10000,
 };
@@ -15,7 +15,6 @@ export const DEFAULT_NOTIFICATIONS: NotificationSettings = {
 export function migrate(raw: State): State {
   const s = raw as State & Partial<State>;
   s.settings = {
-    simulateOutage: s.settings?.simulateOutage ?? false,
     aiEnabled: s.settings?.aiEnabled ?? true,
     monthlySummary: s.settings?.monthlySummary ?? true,
   };

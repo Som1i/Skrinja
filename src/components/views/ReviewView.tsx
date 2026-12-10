@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, CheckCheck, Check, Inbox, RefreshCw, WandSparkles } from "lucide-react";
+import { Bot, CheckCheck, Check, FileUp, Inbox, WandSparkles } from "lucide-react";
 import { useState } from "react";
 import { confirmTransactions, reapplyRules, setCategory, upsertRule } from "@/lib/actions";
 import { date, money, plural, txWord, uid } from "@/lib/format";
@@ -9,11 +9,11 @@ import type { Transaction } from "@/lib/types";
 import { useUI } from "../App";
 import { CategorySelect, Empty, Modal, Money, categoryName } from "../ui";
 
-const SOURCE = { rocno: "Ročni vnos", csv: "Uvoz CSV", banka: "Banka" } as const;
+const SOURCE = { rocno: "Ročni vnos", csv: "Uvoz CSV" } as const;
 
 export default function ReviewView() {
   const { state, update, notify } = useStore();
-  const { openSync, go } = useUI();
+  const { go } = useUI();
   const list = state.transactions.filter((t) => t.status === "nova").sort((a, b) => b.date.localeCompare(a.date));
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [ruleFor, setRuleFor] = useState<Transaction | null>(null);
@@ -54,12 +54,12 @@ export default function ReviewView() {
       <div className="page-head" style={{ marginBottom: 0 }}>
         <div>
           <p style={{ marginTop: 0 }}>
-            Nove transakcije iz banke ali uvoza CSV. Preveri kategorijo in potrdi – šele potem so del pregleda.
+            Nove transakcije iz uvoza CSV. Preveri kategorijo in potrdi – šele potem so del pregleda.
           </p>
         </div>
         <div className="row wrap">
-          <button className="btn sm" onClick={() => openSync()}>
-            <RefreshCw size={15} /> Sinhroniziraj
+          <button className="btn sm" onClick={() => go("uvoz")}>
+            <FileUp size={15} /> Uvozi CSV
           </button>
           {list.length > 0 && (
             <>
@@ -90,10 +90,9 @@ export default function ReviewView() {
       <section className="card">
         {list.length === 0 ? (
           <Empty icon={<Inbox size={26} />} title="Vse je pregledano">
-            <p className="small">Ni novih transakcij. Zaženi sinhronizacijo ali uvozi CSV.</p>
+            <p className="small">Ni novih transakcij. Uvozi izpisek CSV iz spletne banke.</p>
             <div className="row" style={{ justifyContent: "center", marginTop: 12 }}>
-              <button className="btn primary" onClick={() => openSync()}><RefreshCw size={15} /> Sinhroniziraj</button>
-              <button className="btn" onClick={() => go("uvoz")}>Uvozi CSV</button>
+              <button className="btn primary" onClick={() => go("uvoz")}><FileUp size={15} /> Uvozi CSV</button>
             </div>
           </Empty>
         ) : (
